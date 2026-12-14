@@ -15,12 +15,17 @@ COPY pyproject.toml uv.lock /app/
 RUN python -m venv --copies /app/.venv
 RUN . /app/.venv/bin/activate && uv sync --locked
 
-FROM node:latest AS node-builder
+FROM node:26-bookworm-slim AS node-builder
 
 WORKDIR /app
 
+# Node images stopped shipping yarn (and corepack) as of Node 26, so install
+# it explicitly. The version is pinned so a new Node release can't break the
+# build the way the floating "latest" tag did.
+RUN npm install -g yarn@1.22.22
+
 COPY package.json yarn.lock /app/
-RUN yarn install
+RUN yarn install --frozen-lockfile
 
 FROM python:3.12-slim-bookworm AS prod
 RUN apt-get update && apt-get install -y postgresql-client
