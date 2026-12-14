@@ -1,0 +1,165 @@
+# DigitalOcean App Platform spec for rectory-apps.
+# Applied by .github/workflows/deploy.yml, so changes made in the control panel
+# are overwritten on the next deploy.
+# Dollar-brace placeholders are filled in from GitHub secrets at deploy time.
+# EV[...] values are secrets encrypted by DigitalOcean for this app.
+alerts:
+- rule: DEPLOYMENT_FAILED
+- rule: DEPLOYMENT_LIVE
+databases:
+- cluster_name: app-9e0a325f-adc9-4568-a98f-caa9d82e9aac
+  db_name: db
+  db_user: db
+  engine: PG
+  name: db
+  production: true
+  version: '16'
+domains:
+- domain: apps.rectoryschool.org
+  type: PRIMARY
+  zone: apps.rectoryschool.org
+envs:
+- key: SECRET_KEY
+  scope: RUN_AND_BUILD_TIME
+  type: SECRET
+  value: EV[1:6tndb5z3FjDQo2ejAcFeW/Hl9ZrRNnWI:jLeFIQOXPsjn9YN0elOqEQx6a1cqe8kj5Zv+K4RzHZ7sa9+/IxsWY3LfjvX08sHVttav9n/3lgRcrEYBwAUOIjbk/6BU4evkEiU6M6kfhvk=]
+- key: DATABASE_URL
+  scope: RUN_AND_BUILD_TIME
+  value: ${db.DATABASE_URL}
+- key: HOSTED_ENVIRONMENT
+  scope: RUN_AND_BUILD_TIME
+  value: 'TRUE'
+- key: MAILGUN_API_KEY
+  scope: RUN_AND_BUILD_TIME
+  type: SECRET
+  value: EV[1:UkuWmdVfC8MRVuwSyijGD7h5UTqbdDwa:pK5sbYiDCHhFv4c6zGt8QQ0JZUinUwWVCTsHkLxVGgV091FlySKcL4Pu+OFKiJ5yKqHXSgW4HyeCdm3t2QsEXU2W]
+- key: MAILGUN_SENDER_DOMAIN
+  scope: RUN_AND_BUILD_TIME
+  value: apps.rectoryschool.org
+- key: SERVER_EMAIL
+  scope: RUN_AND_BUILD_TIME
+  value: '${SERVER_EMAIL}'
+- key: EMAIL_BACKEND
+  scope: RUN_AND_BUILD_TIME
+  value: anymail.backends.mailgun.EmailBackend
+- key: DEFAULT_FROM_EMAIL
+  scope: RUN_AND_BUILD_TIME
+  value: '${DEFAULT_FROM_EMAIL}'
+- key: DJANGO_ADMINS
+  scope: RUN_AND_BUILD_TIME
+  value: '${DJANGO_ADMINS}'
+- key: DJANGO_MANAGERS
+  scope: RUN_AND_BUILD_TIME
+  value: '${DJANGO_MANAGERS}'
+- key: BLACKBAUD_TOKEN_URL
+  scope: RUN_AND_BUILD_TIME
+  value: https://oauth2.sky.blackbaud.com/token
+- key: BLACKBAUD_API_BASE
+  scope: RUN_AND_BUILD_TIME
+  value: https://api.sky.blackbaud.com
+- key: BLACKBAUD_OAUTH_KEY
+  scope: RUN_AND_BUILD_TIME
+  value: '${BLACKBAUD_OAUTH_KEY}'
+- key: BLACKBAUD_OAUTH_SECRET
+  scope: RUN_AND_BUILD_TIME
+  type: SECRET
+  value: EV[1:I4RTDqCCbPnbLSUbvJ+RjomIn8sjFJLt:azcPb6lmJPTos3P/FAlcPnQVawahm8jUQn8IRJ1/mIVEJnHyLS3otdx3o6rfHBI3xB5VNseomL1NtrWl]
+- key: SIS_SYNC_INTERVAL
+  scope: RUN_AND_BUILD_TIME
+  value: '3600'
+- key: EMAIL_BASE_URL
+  scope: RUN_AND_BUILD_TIME
+  value: https://apps.rectoryschool.org
+- key: STORED_MAIL_SEND_ENABLED
+  scope: RUN_AND_BUILD_TIME
+  value: 'TRUE'
+ingress:
+  rules:
+  - component:
+      name: web
+    match:
+      path:
+        prefix: /
+jobs:
+- instance_count: 1
+  instance_size_slug: apps-s-1vcpu-0.5gb
+  kind: POST_DEPLOY
+  name: migrate
+  run_command: python manage.py migrate
+  image:
+    registry_type: GHCR
+    registry: rectory-school
+    repository: rectory-apps
+    digest: ${IMAGE_DIGEST}
+- envs:
+  - key: DATABASE_URL
+    scope: RUN_TIME
+    value: ${db.DATABASE_URL}
+  instance_count: 1
+  instance_size_slug: apps-s-1vcpu-0.5gb
+  kind: PRE_DEPLOY
+  name: safe-migrate
+  run_command: python manage.py safemigrate
+  image:
+    registry_type: GHCR
+    registry: rectory-school
+    repository: rectory-apps
+    digest: ${IMAGE_DIGEST}
+name: rectory-apps
+region: nyc
+services:
+- envs:
+  - key: ALLOWED_HOSTS
+    scope: RUN_AND_BUILD_TIME
+    value: rectory-apps-dev-jxh2s.ondigitalocean.app,apps.rectoryschool.org
+  - key: GOOGLE_OAUTH_CLIENT_ID
+    scope: RUN_AND_BUILD_TIME
+    value: '${GOOGLE_OAUTH_CLIENT_ID}'
+  - key: GOOGLE_HOSTED_DOMAINS
+    scope: RUN_AND_BUILD_TIME
+    value: rectoryschool.org,rectorywolves.org
+  - key: CSRF_TRUSTED_ORIGINS
+    scope: RUN_AND_BUILD_TIME
+    value: https://rectory-apps-dev-jxh2s.ondigitalocean.app,https://apps.rectoryschool.org
+  - key: CSRF_COOKIE_SECURE
+    scope: RUN_AND_BUILD_TIME
+    value: 'TRUE'
+  - key: SECURE_SSL_REDIRECT
+    scope: RUN_AND_BUILD_TIME
+    value: 'TRUE'
+  - key: SESSION_COOKIE_SECURE
+    scope: RUN_AND_BUILD_TIME
+    value: 'TRUE'
+  - key: SECURE_HSTS_SECONDS
+    scope: RUN_AND_BUILD_TIME
+    value: '3600'
+  health_check:
+    http_path: /aliveness_check
+  http_port: 8000
+  instance_count: 1
+  instance_size_slug: apps-s-1vcpu-0.5gb
+  name: web
+  image:
+    registry_type: GHCR
+    registry: rectory-school
+    repository: rectory-apps
+    digest: ${IMAGE_DIGEST}
+workers:
+- alerts:
+  - operator: GREATER_THAN
+    rule: RESTART_COUNT
+    value: 5
+    window: ONE_HOUR
+  envs:
+  - key: DATABASE_URL
+    scope: RUN_TIME
+    value: ${db.DATABASE_URL}
+  instance_count: 1
+  instance_size_slug: apps-s-1vcpu-0.5gb
+  name: background-job-runner
+  run_command: 'python manage.py run_jobs --stop-after 28800 --stop-variance 3600 --stop-timeout 60 '
+  image:
+    registry_type: GHCR
+    registry: rectory-school
+    repository: rectory-apps
+    digest: ${IMAGE_DIGEST}
