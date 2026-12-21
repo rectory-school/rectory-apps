@@ -39,19 +39,19 @@ envs:
   value: apps.rectoryschool.org
 - key: SERVER_EMAIL
   scope: RUN_AND_BUILD_TIME
-  value: '${SERVER_EMAIL}'
+  value: server@apps.rectoryschool.org
 - key: EMAIL_BACKEND
   scope: RUN_AND_BUILD_TIME
   value: anymail.backends.mailgun.EmailBackend
 - key: DEFAULT_FROM_EMAIL
   scope: RUN_AND_BUILD_TIME
-  value: '${DEFAULT_FROM_EMAIL}'
+  value: server@apps.rectoryschool.org
 - key: DJANGO_ADMINS
   scope: RUN_AND_BUILD_TIME
-  value: '${DJANGO_ADMINS}'
+  value: adam@thepeacock.net
 - key: DJANGO_MANAGERS
   scope: RUN_AND_BUILD_TIME
-  value: '${DJANGO_MANAGERS}'
+  value: adam@thepeacock.net
 - key: BLACKBAUD_TOKEN_URL
   scope: RUN_AND_BUILD_TIME
   value: https://oauth2.sky.blackbaud.com/token
@@ -115,7 +115,7 @@ services:
     value: rectory-apps-dev-jxh2s.ondigitalocean.app,apps.rectoryschool.org
   - key: GOOGLE_OAUTH_CLIENT_ID
     scope: RUN_AND_BUILD_TIME
-    value: '${GOOGLE_OAUTH_CLIENT_ID}'
+    value: 101078322007-gu4iuvv56tfdi2r7tomu3kafg2ulpt91.apps.googleusercontent.com
   - key: GOOGLE_HOSTED_DOMAINS
     scope: RUN_AND_BUILD_TIME
     value: rectoryschool.org,rectorywolves.org

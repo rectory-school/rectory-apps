@@ -74,12 +74,7 @@ jobs:
       SECRET_KEY: ${{ secrets.SECRET_KEY }}
       MAILGUN_API_KEY: ${{ secrets.MAILGUN_API_KEY }}
       BLACKBAUD_OAUTH_SECRET: ${{ secrets.BLACKBAUD_OAUTH_SECRET }}
-      SERVER_EMAIL: ${{ secrets.SERVER_EMAIL }}
-      DEFAULT_FROM_EMAIL: ${{ secrets.DEFAULT_FROM_EMAIL }}
-      DJANGO_ADMINS: ${{ secrets.DJANGO_ADMINS }}
-      DJANGO_MANAGERS: ${{ secrets.DJANGO_MANAGERS }}
       BLACKBAUD_OAUTH_KEY: ${{ secrets.BLACKBAUD_OAUTH_KEY }}
-      GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
     steps:
       - uses: actions/checkout@v4
       # The deploy action replaces an unset variable with an empty string, so
