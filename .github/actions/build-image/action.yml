@@ -7,6 +7,9 @@ inputs:
     default: "false"
 
 outputs:
+  tag:
+    description: The tag the image was built with
+    value: ${{ steps.tag.outputs.tag }}
   digest:
     description: Digest of the built image
     value: ${{ steps.build.outputs.digest }}
