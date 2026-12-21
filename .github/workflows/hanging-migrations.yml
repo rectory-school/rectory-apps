@@ -1,6 +1,5 @@
 name: Check for hanging migrations
 on:
-  pull_request:
   workflow_call:
 
 jobs:

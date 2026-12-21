@@ -1,0 +1,40 @@
+name: Build image
+
+on:
+  workflow_call:
+    inputs:
+      push:
+        description: Push the image to GHCR, not just check that it builds
+        type: boolean
+        default: false
+    outputs:
+      digest:
+        description: Digest of the built image
+        value: ${{ jobs.build.outputs.digest }}
+
+# No permissions block: each caller grants what it needs, so pull requests
+# never get write access to packages.
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - if: inputs.push
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: build
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: ${{ inputs.push }}
+          tags: ghcr.io/${{ github.repository }}:${{ github.sha }}
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          cache-from: type=gha
+          # Only real builds write the cache
+          cache-to: ${{ inputs.push && 'type=gha,mode=max' || '' }}
