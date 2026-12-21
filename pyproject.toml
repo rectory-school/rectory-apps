@@ -16,7 +16,6 @@ dependencies = [
     "django-bootstrap4~=24.1",
     "google-auth~=2.29.0",
     "requests~=2.31.0",
-    "reportlab~=4.1.0",
     "django-anymail[mailgun]~=10.3",
     "django-lb-health-check<2.0,>=1.0",
     "django-quick-jobs>=0.4.0",

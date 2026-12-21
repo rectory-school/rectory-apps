@@ -140,7 +140,6 @@ INSTALLED_APPS = [
 LOCAL_APPS = [
     "accounts",
     "nav",
-    "calendar_generator",
     "stored_mail",
     "blackbaud",
     "enrichment",
