@@ -7,24 +7,28 @@ permissions:
   contents: read
 
 jobs:
-  tests:
-    uses: ./.github/workflows/tests.yml
-
-  formatting:
-    uses: ./.github/workflows/black.yml
-
-  migrations:
-    uses: ./.github/workflows/hanging-migrations.yml
-
-  build:
-    uses: ./.github/workflows/build.yml
-
-  # The one check to require in branch protection
-  all-green:
-    if: always()
-    needs: [tests, formatting, migrations, build]
+  checks:
     runs-on: ubuntu-latest
     steps:
-      - uses: re-actors/alls-green@release/v1
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
-          jobs: ${{ toJSON(needs) }}
+          python-version: "3.14"
+      - uses: astral-sh/setup-uv@v10.0.1
+        with:
+          version: "0.12.5"
+      - name: Install frontend dependencies
+        run: yarn install --frozen-lockfile
+      # Each check runs even if an earlier one failed, so one push shows them all
+      - name: Check formatting
+        if: ${{ !cancelled() }}
+        run: uv run black --check .
+      - name: Check for hanging migrations
+        if: ${{ !cancelled() }}
+        run: uv run python manage.py makemigrations --dry-run --check
+      - name: Run tests
+        if: ${{ !cancelled() }}
+        run: uv run pytest
+      - name: Check that the image builds
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/build-image

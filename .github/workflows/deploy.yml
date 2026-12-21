@@ -15,30 +15,29 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build:
+  deploy:
     # A manual run from another branch must not reach production
     if: github.ref == 'refs/heads/main'
-    uses: ./.github/workflows/build.yml
+    runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
-    with:
-      push: true
-
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
     env:
-      IMAGE_DIGEST: ${{ needs.build.outputs.digest }}
       SECRET_KEY: ${{ secrets.SECRET_KEY }}
       MAILGUN_API_KEY: ${{ secrets.MAILGUN_API_KEY }}
       BLACKBAUD_OAUTH_SECRET: ${{ secrets.BLACKBAUD_OAUTH_SECRET }}
       BLACKBAUD_OAUTH_KEY: ${{ secrets.BLACKBAUD_OAUTH_KEY }}
     steps:
       - uses: actions/checkout@v7
+      - id: image
+        uses: ./.github/actions/build-image
+        with:
+          push: "true"
       # The deploy action replaces an unset variable with an empty string, so
       # stop here rather than blanking a setting on the live app.
       - name: Check that every value in the app spec is set
+        env:
+          IMAGE_DIGEST: ${{ steps.image.outputs.digest }}
         run: |
           missing=0
           for name in $(grep -oE '\$\{[A-Za-z_][A-Za-z0-9_]*\}' .do/app.yaml | tr -d '${}' | sort -u); do
@@ -49,6 +48,8 @@ jobs:
           done
           exit $missing
       - uses: digitalocean/app_action/deploy@v2
+        env:
+          IMAGE_DIGEST: ${{ steps.image.outputs.digest }}
         with:
           token: ${{ secrets.DIGITALOCEAN_ACCESS_TOKEN }}
           app_spec_location: .do/app.yaml
