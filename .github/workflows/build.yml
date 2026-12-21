@@ -28,12 +28,15 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      # RFC 3339 in UTC, with hyphens for the colons that image tags can't hold
+      - id: tag
+        run: echo "tag=$(date -u +%Y-%m-%dT%H-%M-%SZ)-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
       - id: build
         uses: docker/build-push-action@v7
         with:
           context: .
           push: ${{ inputs.push }}
-          tags: ghcr.io/${{ github.repository }}:${{ github.sha }}
+          tags: ghcr.io/${{ github.repository }}:${{ steps.tag.outputs.tag }}
           labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
           cache-from: type=gha
           # Only real builds write the cache
