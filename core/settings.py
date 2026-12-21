@@ -140,7 +140,6 @@ INSTALLED_APPS = [
 LOCAL_APPS = [
     "accounts",
     "nav",
-    "calendar_generator",
     "stored_mail",
     "blackbaud",
     "enrichment",
@@ -225,7 +224,7 @@ AUTH_PASSWORD_VALIDATORS = [
 
 LANGUAGE_CODE = "en-us"
 
-TIME_ZONE = "US/Eastern"
+TIME_ZONE = "America/New_York"
 
 USE_I18N = True
 
