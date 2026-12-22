@@ -1,6 +1,7 @@
 """Slot calculation options"""
 
 from collections import defaultdict
+from collections.abc import Iterable
 from datetime import date, datetime
 from functools import cached_property
 from types import MappingProxyType
@@ -584,6 +585,24 @@ class GridGenerator:
             }
 
         return out
+
+
+def get_upcoming_invalid_signups(options: Iterable[Option]) -> set[GridSignup]:
+    """Get signups from today on for options that are not available on their slot"""
+
+    option_ids = {option.pk for option in options}
+    signups = Signup.objects.filter(
+        option__in=option_ids, slot__date__gte=timezone.localdate()
+    ).select_related("slot", "student")
+
+    grid = GridGenerator(
+        None,
+        list({signup.slot for signup in signups}),
+        list({signup.student for signup in signups}),
+    )
+
+    # The grid has every signup for these students, including for other options
+    return {signup for signup in grid.invalid_signups if signup.option.id in option_ids}
 
 
 def _slot_to_grid(obj: Slot) -> GridSlot:
