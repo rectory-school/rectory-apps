@@ -38,6 +38,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const studentId = mustInt(data.studentId);
         let currentOptionId = mustInt(data.currentItemId);
         let currentLocked = mustInt(data.locked) === 1;
+        // The assigned option may have been made unavailable since it was assigned
+        let currentUnavailable = mustInt(data.unavailable) === 1;
         const preferredOptionIds = mustInts(data.preferredOptions);
         const remainingOptionIds = mustInts(data.remainingOptions);
         const preferredOptions = preferredOptionIds.map((id) => optionsById[id]);
@@ -45,6 +47,11 @@ document.addEventListener('DOMContentLoaded', () => {
         const allowLocking = mustInt(data.allowLocking) === 1;
 
         const currentSelectionSpan = elem.getElementsByClassName("current-selection")[0];
+
+        const getCurrentText = () => {
+            const display = optionsById[currentOptionId].display;
+            return currentUnavailable ? `${display} (unavailable)` : display;
+        }
 
         const reset = () => {
             editing = false;
@@ -77,8 +84,7 @@ document.addEventListener('DOMContentLoaded', () => {
             elems.push(getSpace());
 
             if (currentOptionId && currentOptionId != 0) {
-                const currentOption = optionsById[currentOptionId];
-                currentSelectionSpan.innerText = currentOption.display;
+                currentSelectionSpan.innerText = getCurrentText();
             } else {
                 currentSelectionSpan.innerText = "No assignment";
             }
@@ -100,6 +106,17 @@ document.addEventListener('DOMContentLoaded', () => {
                 "id": 0,
                 "text": "Unassigned",
             }]
+
+            // Without this, "Unassigned" would appear to be the current selection
+            // and picking it would do nothing
+            if (currentUnavailable) {
+                selectOptions.push({
+                    "id": `${currentOptionId}`,
+                    "text": getCurrentText(),
+                    "selected": true,
+                    "disabled": true,
+                });
+            }
 
             selectOptions.push({
                 "text": "Preferred",
@@ -177,6 +194,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 currentOptionId = id;
                 currentLocked = locked;
+                currentUnavailable = false;
                 reset();
             });
         });

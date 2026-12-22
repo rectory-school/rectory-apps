@@ -6,12 +6,14 @@ from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
+from django.contrib.auth.models import Permission
 from django.urls import reverse
 from django.utils import timezone
 
 import blackbaud.models
+from accounts.models import User
 from enrichment import emails, jobs
-from enrichment.models import EmailConfig, Option, Signup, Slot
+from enrichment.models import EmailConfig, LocationOverride, Option, Signup, Slot
 from enrichment.slots import GridGenerator
 from stored_mail.models import OutgoingMessage
 
@@ -106,8 +108,8 @@ def _facilitator_rosters(data: SimpleNamespace) -> dict[int, list[str]]:
     slots = {data.first_slot, data.second_slot}
     (msg,) = emails.facilitator_signups(data.cfg, slots)
     return {
-        concrete.slot.id: [student.name for student in students]
-        for concrete, students in msg.context["options"]
+        entry.slot.id: [student.name for student in entry.students]
+        for entry in msg.context["entries"]
     }
 
 
@@ -189,3 +191,179 @@ def test_failed_email_job_leaves_no_messages(data, monkeypatch):
     assert not OutgoingMessage.objects.exists()
     data.cfg.refresh_from_db()
     assert data.cfg.last_sent is None
+
+
+@pytest.fixture()
+def unavailable(data) -> SimpleNamespace:
+    """The data with the student signed up for an option that was then excluded"""
+
+    _sign_up(data, data.first_slot)
+    data.option.not_available_on.add(data.first_slot)
+    return data
+
+
+def _render(data: SimpleNamespace, report: str) -> list[str]:
+    """The text and HTML of every message in a report for the first slot"""
+
+    msgs = list(getattr(emails, report)(data.cfg, {data.first_slot}))
+    return [body for msg in msgs for body in (msg.message_text, msg.message_html)]
+
+
+@pytest.mark.parametrize(
+    ("report", "expected"),
+    [
+        ("advisee_signups", "You were not assigned an enrichment session"),
+        ("advisor_signups", "Please contact the education office"),
+        ("unassigned_advisor", "Jimmy Neutron"),
+        ("unassigned_admin", "Jimmy Neutron"),
+    ],
+)
+def test_unavailable_signup_is_unassigned_in_emails(unavailable, report, expected):
+    bodies = _render(unavailable, report)
+
+    assert len(bodies) == 2
+    for body in bodies:
+        assert expected in body
+        assert "facilitator Teacher" not in body
+
+
+def test_available_signup_is_not_reported_as_unassigned(data):
+    _sign_up(data, data.first_slot)
+
+    assert _render(data, "unassigned_advisor") == []
+    for body in _render(data, "unassigned_admin"):
+        assert "Jimmy Neutron" not in body
+
+
+@pytest.mark.parametrize(
+    "report",
+    ["all_signups", "advisee_signups", "advisor_signups", "facilitator_signups"],
+)
+def test_emails_use_overridden_location(data, report):
+    _sign_up(data, data.first_slot)
+    LocationOverride.objects.create(
+        slot=data.first_slot, option=data.option, location="Gym"
+    )
+
+    bodies = _render(data, report)
+
+    assert len(bodies) == 2
+    for body in bodies:
+        assert "Gym" in body
+        assert "Library" not in body
+        assert "Jimmy" in body
+
+
+def test_location_override_outside_of_grid(data):
+    LocationOverride.objects.create(
+        slot=data.second_slot, option=data.option, location="Gym"
+    )
+    grid = GridGenerator(None, [data.first_slot], [data.student])
+
+    ((entry,),) = grid.roster.values()
+    assert entry.location == "Library"
+
+
+def _weekly_report(data: SimpleNamespace, client):
+    response = client.get(
+        reverse("enrichment:weekly-report"), {"date": data.first_slot.date.isoformat()}
+    )
+    assert response.status_code == 200
+    return response
+
+
+@pytest.mark.usefixtures("static_files")
+def test_weekly_report_unavailable_signup(unavailable, client, superuser):
+    client.force_login(superuser)
+    response = _weekly_report(unavailable, client)
+
+    ((_, bad_signups),) = response.context["badly_assigned"]
+    assert [signup.student.name for signup in bad_signups] == ["Jimmy Neutron"]
+
+    _, rows = response.context["by_student"][0]
+    assert [row.valid_selection for row in rows] == [None]
+
+    _, entries, unassigned = response.context["by_option"][0]
+    assert entries == []
+    assert [student.name for student in unassigned] == ["Jimmy Neutron"]
+
+
+@pytest.mark.usefixtures("static_files")
+def test_weekly_report_shows_admin_only_signup_to_all_viewers(data, client):
+    data.option.admin_only = True
+    data.option.save()
+    _sign_up(data, data.first_slot)
+
+    viewer = User.objects.create(email="viewer@example.org")
+    viewer.user_permissions.add(Permission.objects.get(codename="view_reports"))
+    client.force_login(viewer)
+    response = _weekly_report(data, client)
+
+    _, (entry,), unassigned = response.context["by_option"][0]
+    assert [student.name for student in entry.students] == ["Jimmy Neutron"]
+    assert unassigned == []
+
+
+@pytest.mark.usefixtures("static_files")
+def test_unassigned_view_includes_unavailable_signup(data, client, superuser):
+    client.force_login(superuser)
+    data.second_slot.delete()
+    _sign_up(data, data.first_slot)
+    url = reverse("enrichment:assign-unassigned")
+    params = {"date": data.first_slot.date.isoformat()}
+
+    # Redirected to the index, since there is nobody to assign
+    assert client.get(url, params).status_code == 302
+
+    data.option.not_available_on.add(data.first_slot)
+    response = client.get(url, params)
+
+    assert response.status_code == 200
+    content = response.content.decode()
+    assert "facilitator Teacher (unavailable)" in content
+    assert 'data-unavailable="1"' in content
+
+
+@pytest.mark.usefixtures("static_files")
+@pytest.mark.parametrize("lock", ["admin_locked", "admin_only"])
+def test_advisor_can_replace_locked_signup_only_if_unavailable(data, client, lock):
+    _sign_up(data, data.first_slot)
+    if lock == "admin_locked":
+        Signup.objects.update(admin_locked=True)
+    else:
+        data.option.admin_only = True
+        data.option.save()
+
+    replacement = Option.objects.create(
+        teacher=data.option.teacher,
+        location="Gym",
+        start_date=data.option.start_date,
+    )
+    client.force_login(User.objects.create(email="advisor@example.org"))
+
+    def save() -> dict:
+        return client.post(
+            reverse("enrichment:assign-save"),
+            json.dumps(
+                {
+                    "slot_id": data.first_slot.pk,
+                    "student_id": data.student.pk,
+                    "option_id": replacement.pk,
+                }
+            ),
+            content_type="application/json",
+        ).json()
+
+    assert save() == {"success": False, "code": "slot-not-editable"}
+
+    data.option.not_available_on.add(data.first_slot)
+    response = client.get(
+        reverse("enrichment:assign"), {"date": data.first_slot.date.isoformat()}
+    )
+    grid = response.context["grid"]
+    assert grid.rows[0].slots[0].editable
+
+    assert save() == {"success": True}
+    signup = Signup.objects.get()
+    assert signup.option == replacement
+    assert not signup.admin_locked

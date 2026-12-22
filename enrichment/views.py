@@ -5,7 +5,6 @@ from datetime import date, timedelta
 from functools import cached_property
 from typing import Any
 
-import structlog
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin, PermissionRequiredMixin
 from django.core.exceptions import SuspiciousOperation
@@ -24,16 +23,11 @@ from blackbaud.models import AdvisoryCourse, AdvisorySchool, Student, Teacher
 from enrichment.models import Option, Signup, Slot
 from enrichment.slots import (
     GridGenerator,
-    GridOption,
-    GridRowSlot,
     GridSignup,
     GridSlot,
-    GridStudent,
     SlotID,
     StudentID,
 )
-
-log = structlog.get_logger()
 
 
 class BaseDateMixin(View):
@@ -221,21 +215,17 @@ class AssignUnassignedView(AssignAllView):
 
     @cached_property
     def students(self) -> list[Student]:
-        slots = set(self.slots)
         students = super().students
 
-        signups = Signup.objects.filter(
-            slot__in=slots, student__in=students
-        ).select_related("student", "slot")
-        signups_by_student: defaultdict[Student, set[Slot]] = defaultdict(set)
-        for signup in signups:
-            signups_by_student[signup.student].add(signup.slot)
+        # A student whose option is no longer available still needs to be assigned
+        grid = GridGenerator(self.user, self.slots, students)
+        unassigned_ids = {
+            student.id
+            for unassigned in grid.unassigned_by_slot.values()
+            for student in unassigned
+        }
 
-        def is_fully_assigned(student: Student) -> bool:
-            assigned = signups_by_student[student]
-            return assigned == slots
-
-        return [obj for obj in students if not is_fully_assigned(obj)]
+        return [obj for obj in students if obj.pk in unassigned_ids]
 
 
 class AdviseeListView(AssignAllPermissionRequired, TemplateView):
@@ -316,98 +306,23 @@ class WeeklyReportView(PermissionRequiredMixin, BaseDateMixin, TemplateView):
             sorted_students,
         )
 
-        grid_students = set(grid.students)
-
-        by_student: dict[GridSlot, dict[GridStudent, GridSignup | None]] = {}
-        by_option: dict[GridSlot, dict[GridOption, set[GridSignup]]] = {}
-        badly_assigned: dict[GridSlot, set[GridSignup]] = {}
-
-        signups_by_slot: defaultdict[GridSlot, set[GridSignup]] = defaultdict(set)
-        for signup in grid.signups:
-            signups_by_slot[signup.slot].add(signup)
-
-        for slot in grid.slots:
-            options = grid.options_by_slot[slot]
-            signups = signups_by_slot[slot]
-            by_student[slot] = {}
-            by_option[slot] = {}
-
-            for student in sorted_students:
-                grid_student = grid.students_by_id[StudentID(student.pk)]
-                by_student[slot][grid_student] = None
-
-            for option in options:
-                by_option[slot][option] = set()
-
-            for signup in signups:
-                try:
-                    by_option[slot][signup.option].add(signup)
-                except KeyError:
-                    log.warn(
-                        "Missing slot option for signed up student",
-                        slot=slot,
-                        signup=signup,
-                        option=signup.option,
-                    )
-
-                    if slot not in badly_assigned:
-                        badly_assigned[slot] = set()
-
-                    badly_assigned[slot].add(signup)
-
-        out_badly_assigned: list[tuple[GridSlot, list[GridSignup]]] = []
-        for grid_slot in sorted(badly_assigned, key=lambda gs: (gs.date, gs.id)):
-            out_badly_assigned.append(
-                (
-                    grid_slot,
-                    sorted(
-                        badly_assigned[grid_slot], key=lambda gs: gs.student.sort_key
-                    ),
-                )
-            )
-
-        out_by_student: list[tuple[GridSlot, list[GridRowSlot]]] = []
-        for grid_slot in grid.slots:
-            rows = [
-                grid.grid_row_slots[(grid_student, grid_slot)]
-                for grid_student in grid.students
-            ]
-
-            out_by_student.append((grid_slot, rows))
-
-        out_by_option: list[
-            tuple[
-                GridSlot,
-                list[tuple[GridOption, list[GridRowSlot]]],
-                list[GridStudent],
-            ]
-        ] = []
-
-        for grid_slot in grid.slots:
-            by_option_rows: list[tuple[GridOption, list[GridRowSlot]]] = []
-            assigned_students: set[GridStudent] = set()
-
-            for grid_option in grid.options_by_slot[grid_slot]:
-                signups_for_option = by_option[grid_slot][grid_option]
-                students_for_option = {obj.student for obj in signups_for_option}
-                assigned_students |= students_for_option
-
-                grid_row_slots_for_option = [
-                    grid.grid_row_slots[(grid_student, grid_slot)]
-                    for grid_student in students_for_option
-                ]
-                grid_row_slots_for_option.sort(key=lambda obj: obj.student.sort_key)
-                by_option_rows.append((grid_option, grid_row_slots_for_option))
-
-            unassigned_students = sorted(
-                grid_students - assigned_students, key=lambda obj: obj.sort_key
-            )
-            out_by_option.append((grid_slot, by_option_rows, unassigned_students))
+        badly_assigned: defaultdict[GridSlot, list[GridSignup]] = defaultdict(list)
+        for signup in sorted(
+            grid.invalid_signups, key=lambda obj: obj.student.sort_key
+        ):
+            badly_assigned[signup.slot].append(signup)
 
         return {
-            "by_student": out_by_student,
-            "by_option": out_by_option,
-            "badly_assigned": out_badly_assigned,
+            "by_student": [(row.slot, row.students) for row in grid.pivoted_rows],
+            "by_option": [
+                (slot, grid.roster[slot], grid.unassigned_by_slot[slot])
+                for slot in grid.slots
+            ],
+            "badly_assigned": [
+                (slot, badly_assigned[slot])
+                for slot in grid.slots
+                if slot in badly_assigned
+            ],
         }
 
 

@@ -8,6 +8,7 @@
     data-current-item-id="{% if data.currently_selected %}{{ data.currently_selected.current_option.id }}{% endif %}"
     data-allow-locking="{% if perms.enrichment.set_admin_locked %}1{% else %}0{% endif %}"
     data-locked="{% if data.currently_selected and data.currently_selected.admin_locked%}1{% else %}0{% endif %}"
+    data-unavailable="{% if data.currently_selected and not data.valid_selection %}1{% else %}0{% endif %}"
     >
     {% if data.editable %}
         <i class="fa-solid fa-edit"></i>
@@ -19,7 +20,7 @@
                 <i class="fa-solid fa-lock"></i>
             {% endif %}
 
-            {{ data.currently_selected.current_option.display }}
+            {{ data.currently_selected.current_option.display }}{% if not data.valid_selection %} (unavailable){% endif %}
         {% else %}
             No assignment
         {% endif %}

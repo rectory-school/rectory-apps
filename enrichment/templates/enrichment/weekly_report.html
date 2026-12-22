@@ -16,7 +16,7 @@
             There are students signed up this week for options that are no longer available.
             This can happen if a student is assigned to an option on a slot, and then the option is made unavailable -
             either through an explicit exclusion or the end date being set.
-
+            These students are considered unassigned, and need to be assigned to another option.
 
         </div>
         
@@ -57,8 +57,8 @@
                     <tr>
                         <th title="{{ slot.date }}">{{ grid_row.student.name }}</th>
                         <td>
-                            {% if grid_row.currently_selected %}
-                                {{ grid_row.currently_selected.display }}
+                            {% if grid_row.valid_selection %}
+                                {{ grid_row.valid_selection.display }}
                             {% else %}
                                 <strong>Unassigned</strong>
                             {% endif %}
@@ -88,18 +88,18 @@
             <p>All students are assigned</p>
         {% endif %}
 
-        {% for option, grid_rows in options %}
-            <h3 title="{{ slot.date }}" id="by-option-{{ slot.id }}-{{ option.id }}">{{ option.teacher.name }}</h3>
+        {% for entry in options %}
+            <h3 title="{{ slot.date }}" id="by-option-{{ slot.id }}-{{ entry.option.id }}">{{ entry.option.teacher.name }}</h3>
             <p>{{ slot.date }}</p>
-            <p>{{ option.location }}</p>
-            {% if option.description %}
-                <p>{{ option.description }}</p>
+            <p>{{ entry.location }}</p>
+            {% if entry.option.description %}
+                <p>{{ entry.option.description }}</p>
             {% endif %}
 
-            {% if grid_rows %}
+            {% if entry.students %}
                 <ul>
-                    {% for grid_row in grid_rows %}
-                        <li>{{ grid_row.student.name }}</li>
+                    {% for student in entry.students %}
+                        <li>{{ student.name }}</li>
                     {% endfor %}
                 </ul>
             {% else %}

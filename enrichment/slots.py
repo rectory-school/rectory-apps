@@ -1,5 +1,6 @@
 """Slot calculation options"""
 
+from collections import defaultdict
 from datetime import date, datetime
 from functools import cached_property
 from types import MappingProxyType
@@ -72,13 +73,10 @@ class GridOption(NamedTuple):
     # would look like it has no restrictions at all.
     exclude_from: frozenset[SlotID]
     only_available_on: frozenset[SlotID]
-    location_overrides: MappingProxyType[GridSlot, str]
+    location_overrides: MappingProxyType[SlotID, str]
 
     def location_on_slot(self, slot: GridSlot) -> str:
-        if slot in self.location_overrides:
-            return self.location_overrides[slot]
-
-        return self.location
+        return self.location_overrides.get(slot.id, self.location)
 
     def is_available_for_slot(self, slot: GridSlot) -> bool:
         if slot.id in self.exclude_from:
@@ -148,6 +146,8 @@ class CurrentSelection(NamedTuple):
     slot: GridSlot
     current_option: GridOption
     admin_locked: bool
+    # False if the option was made unavailable after the student was assigned
+    is_available: bool
 
     @property
     def location(self) -> str:
@@ -168,6 +168,15 @@ class GridRowSlot(NamedTuple):
     preferred_options: list[GridOption]
     remaining_options: list[GridOption]
     editable: bool
+
+    @property
+    def valid_selection(self) -> CurrentSelection | None:
+        """The current selection, unless its option is no longer available"""
+
+        if self.currently_selected and self.currently_selected.is_available:
+            return self.currently_selected
+
+        return None
 
     @property
     def preferred_option_ids(self) -> list[int]:
@@ -210,6 +219,15 @@ class GridSignup(NamedTuple):
     student: GridStudent
     admin_locked: bool
     assignment_is_valid: bool
+
+
+class RosterEntry(NamedTuple):
+    """The students going to a single option on a single slot"""
+
+    slot: GridSlot
+    option: GridOption
+    location: str
+    students: list[GridStudent]
 
 
 class _RawSignup(NamedTuple):
@@ -315,6 +333,60 @@ class GridGenerator:
         return {get(row) for row in self._raw_signups}
 
     @cached_property
+    def valid_signups(self) -> set[GridSignup]:
+        return {signup for signup in self.signups if signup.assignment_is_valid}
+
+    @cached_property
+    def invalid_signups(self) -> set[GridSignup]:
+        """Signups for options that are not available on their slot. This happens
+        when an option is made unavailable after students are assigned to it.
+
+        These students are considered unassigned."""
+
+        return self.signups - self.valid_signups
+
+    @cached_property
+    def roster(self) -> dict[GridSlot, list[RosterEntry]]:
+        """Every available option by slot, including those without any students"""
+
+        students: defaultdict[tuple[GridSlot, GridOption], list[GridStudent]] = (
+            defaultdict(list)
+        )
+        for signup in self.valid_signups:
+            students[(signup.slot, signup.option)].append(signup.student)
+
+        return {
+            slot: [
+                RosterEntry(
+                    slot=slot,
+                    option=option,
+                    location=option.location_on_slot(slot),
+                    students=sorted(
+                        students[(slot, option)], key=lambda obj: obj.sort_key
+                    ),
+                )
+                for option in sorted(
+                    self.options_by_slot[slot], key=lambda obj: (obj.sort_key, obj.id)
+                )
+            ]
+            for slot in self.slots
+        }
+
+    @cached_property
+    def unassigned_by_slot(self) -> dict[GridSlot, list[GridStudent]]:
+        """Students without a valid signup for each slot"""
+
+        assigned = {(signup.slot, signup.student) for signup in self.valid_signups}
+
+        return {
+            slot: sorted(
+                (obj for obj in self.students if (slot, obj) not in assigned),
+                key=lambda obj: obj.sort_key,
+            )
+            for slot in self.slots
+        }
+
+    @cached_property
     def all_options(self) -> set[GridOption]:
         out: set[GridOption] = set()
 
@@ -358,10 +430,6 @@ class GridGenerator:
                 )
 
             teacher = _teacher_to_grid(obj.teacher)
-            location_overrides = {
-                self.slots_by_id[slot_id]: location
-                for (slot_id, location) in location_overrides_by_id.items()
-            }
 
             option = GridOption(
                 id=id,
@@ -373,7 +441,7 @@ class GridGenerator:
                 admin_only=obj.admin_only,
                 exclude_from=frozenset(not_available_on_ids),
                 only_available_on=frozenset(only_available_on_ids),
-                location_overrides=frozendict(location_overrides),  # type: ignore
+                location_overrides=frozendict(location_overrides_by_id),  # type: ignore
             )
             out.add(option)
 
@@ -414,33 +482,32 @@ class GridGenerator:
                     slot,
                     self.options_by_id[current_signup_data.option.id],
                     current_signup_data.admin_locked,
+                    current_signup_data.assignment_is_valid,
                 )
 
             def is_editable() -> bool:
                 if slot.editable_until < timezone.now() and not self._edit_past_lockout:
                     return False
 
-                if (
-                    current_signup_data
-                    and current_signup_data.admin_locked
-                    and not self._can_set_admin_locked
-                ):
-                    return False
+                # Locks protect a placement. There is none to protect if the
+                # option is no longer available, and the student needs a new one
+                if current_signup and current_signup.is_available:
+                    if current_signup.admin_locked and not self._can_set_admin_locked:
+                        return False
 
-                # If a student is set to an admin only option and the
-                # editor can't use admin only options, that's a lock
-                if (
-                    current_signup
-                    and current_signup.current_option.admin_only
-                    and not self._alow_admin_only
-                ):
-                    return False
+                    # If a student is set to an admin only option and the
+                    # editor can't use admin only options, that's a lock
+                    if (
+                        current_signup.current_option.admin_only
+                        and not self._alow_admin_only
+                    ):
+                        return False
 
                 return True
 
             all_options = self.options_by_slot[slot]
             if not self._alow_admin_only:
-                all_options -= {opt for opt in all_options if opt.admin_only}
+                all_options = {opt for opt in all_options if not opt.admin_only}
 
             preferred_teachers = self.student_teacher_associations[(student, slot.date)]
 
