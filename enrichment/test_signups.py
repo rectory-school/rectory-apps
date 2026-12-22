@@ -7,6 +7,7 @@ from uuid import uuid4
 
 import pytest
 from django.contrib.auth.models import Permission
+from django.contrib.messages import get_messages
 from django.urls import reverse
 from django.utils import timezone
 
@@ -367,3 +368,97 @@ def test_advisor_can_replace_locked_signup_only_if_unavailable(data, client, loc
     signup = Signup.objects.get()
     assert signup.option == replacement
     assert not signup.admin_locked
+
+
+def _save_option(data: SimpleNamespace, client, **changes) -> list[str]:
+    """Save the option in the admin, and return the warnings that were shown"""
+
+    form = {
+        "teacher": data.option.teacher_id,
+        "location": data.option.location,
+        "start_date": data.option.start_date.isoformat(),
+        **changes,
+    }
+    response = client.post(
+        reverse("admin:enrichment_option_change", args=[data.option.pk]), form
+    )
+    assert response.status_code == 302
+    return _warnings(response)
+
+
+def _warnings(response) -> list[str]:
+    return [
+        str(message)
+        for message in get_messages(response.wsgi_request)
+        if message.level_tag == "warning"
+    ]
+
+
+def test_warning_when_option_with_signup_is_excluded(data, client, superuser):
+    _sign_up(data, data.first_slot)
+    client.force_login(superuser)
+
+    assert _save_option(data, client) == []
+
+    (warning,) = _save_option(data, client, not_available_on=[data.first_slot.pk])
+    day = data.first_slot.date
+    monday = day - timedelta(days=day.weekday())
+    url = reverse("enrichment:assign-unassigned")
+    assert f'href="{url}?date={monday.isoformat()}"' in warning
+    assert "1 student<" in warning
+    assert Signup.objects.count() == 1
+
+
+def test_warning_when_option_becomes_exclusive_to_another_slot(data, client, superuser):
+    _sign_up(data, data.first_slot)
+    client.force_login(superuser)
+
+    slots = [data.second_slot.pk]
+    assert len(_save_option(data, client, only_available_on=slots)) == 1
+
+
+def test_no_link_in_warning_without_assign_permission(data, client):
+    _sign_up(data, data.first_slot)
+    user = User.objects.create(email="staff@example.org", is_staff=True)
+    user.user_permissions.add(Permission.objects.get(codename="change_option"))
+    client.force_login(user)
+
+    (warning,) = _save_option(data, client, not_available_on=[data.first_slot.pk])
+    assert "1 student" in warning
+    assert "href" not in warning
+
+
+def test_no_warning_for_past_signups(data, client, superuser):
+    data.first_slot.date = timezone.localdate() - timedelta(days=1)
+    data.first_slot.save()
+    _sign_up(data, data.first_slot)
+    client.force_login(superuser)
+
+    slots = [data.first_slot.pk]
+    assert _save_option(data, client, not_available_on=slots) == []
+
+
+def test_warning_escapes_option(data, client, superuser):
+    _sign_up(data, data.first_slot)
+    client.force_login(superuser)
+
+    (warning,) = _save_option(
+        data, client, location="<b>Gym</b>", not_available_on=[data.first_slot.pk]
+    )
+    assert "&lt;b&gt;Gym" in warning
+
+
+def test_warning_when_setting_end_date_in_bulk(data, client, superuser):
+    _sign_up(data, data.first_slot)
+    client.force_login(superuser)
+
+    # Filtering by the end date means the option isn't in the list after the update
+    response = client.post(
+        reverse("admin:enrichment_option_changelist") + "?end_date__isnull=True",
+        {"action": "disable_today", "_selected_action": [data.option.pk]},
+    )
+
+    assert response.status_code == 302
+    data.option.refresh_from_db()
+    assert data.option.end_date is not None
+    assert len(_warnings(response)) == 1

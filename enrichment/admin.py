@@ -1,13 +1,23 @@
+from collections import Counter
+from collections.abc import Iterable
 from datetime import date, datetime, time, timedelta
+from urllib.parse import urlencode
 
 from django import forms
-from django.contrib import admin
+from django.contrib import admin, messages
 from django.contrib.admin.widgets import AdminSplitDateTime
 from django.db.models import Count, Q
+from django.template.defaultfilters import pluralize
+from django.urls import reverse
 from django.utils import timezone
+from django.utils.formats import date_format
+from django.utils.html import format_html, format_html_join
+from django.utils.safestring import mark_safe
 from django.utils.translation import gettext_lazy as _
 
 from enrichment import models
+from enrichment.slots import get_upcoming_invalid_signups
+from enrichment.views import get_monday
 
 
 class DateFilter(admin.SimpleListFilter):
@@ -143,9 +153,55 @@ class OptionAdmin(admin.ModelAdmin):
 
         return qs
 
+    def save_related(self, request, form, formsets, change) -> None:
+        # The slots are many to many, so they aren't saved until this point
+        super().save_related(request, form, formsets, change)
+        self._warn_unavailable_signups(request, [form.instance])
+
+    def _warn_unavailable_signups(
+        self, request, options: Iterable[models.Option]
+    ) -> None:
+        """Warn if students are signed up for options when they aren't available"""
+
+        signups = get_upcoming_invalid_signups(options)
+        can_assign = request.user.has_perm("enrichment.assign_all_advisees")
+
+        for option in options:
+            counts = Counter(
+                signup.slot for signup in signups if signup.option.id == option.pk
+            )
+            if not counts:
+                continue
+
+            lines = []
+            for slot, count in sorted(counts.items()):
+                label = f"{date_format(slot.date)}: {count} student{pluralize(count)}"
+                if can_assign:
+                    url = reverse("enrichment:assign-unassigned")
+                    query = urlencode({"date": get_monday(slot.date).isoformat()})
+                    label = format_html('<a href="{}?{}">{}</a>', url, query, label)
+
+                lines.append((label,))
+
+            self.message_user(
+                request,
+                format_html(
+                    "Students are signed up for {} when it is not available. "
+                    "They are now considered unassigned, and need to be assigned "
+                    "to another option:<br>{}",
+                    option,
+                    format_html_join(mark_safe("<br>"), "{}", lines),
+                ),
+                messages.WARNING,
+            )
+
     @admin.action(description=_("Set end date to today"), permissions=["change"])
     def disable_today(self, request, queryset):
+        # The queryset may be filtered by the end date, so it
+        # can't be relied on to have the same options after the update
+        options = list(queryset)
         queryset.update(end_date=date.today())
+        self._warn_unavailable_signups(request, options)
 
     @admin.action(description=_("Remove end date"), permissions=["change"])
     def remove_end_date(self, request, queryset):
