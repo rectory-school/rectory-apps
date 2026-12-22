@@ -4,6 +4,6 @@
 {% for slot, options in slots %}
 --- Enrichment Assignments for {{ slot.date | date:"l, F jS"}} ---
 
-{% for option, students in options %}{% if students %}{{ option.teacher.name }}: {{ students | length }} student{% if students|length > 1 %}s{% endif %}{% if option.location %} in {{ option.location }}{% endif %}{% for student in students %}
-    - {{ student.name }}{% endfor %}{% else %}{{ option.teacher.name }}: No students assigned. Enrichment location is {{ option.location}}{% endif %}
+{% for entry in options %}{% if entry.students %}{{ entry.option.teacher.name }}: {{ entry.students | length }} student{% if entry.students|length > 1 %}s{% endif %}{% if entry.location %} in {{ entry.location }}{% endif %}{% for student in entry.students %}
+    - {{ student.name }}{% endfor %}{% else %}{{ entry.option.teacher.name }}: No students assigned. Enrichment location is {{ entry.location}}{% endif %}
 {% endfor %}{% endfor %}{% endblock %}

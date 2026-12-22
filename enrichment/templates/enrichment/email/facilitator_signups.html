@@ -2,13 +2,13 @@
 
 <p>The students coming to your enrichment sections are as follows:</p>
 
-{% for option, students in options %}
-    <h1>{{ option.slot.date | date:"l F, j" }}<sup style="font-size: smaller;">{{ option.slot.date | date:"S"}}</sup></h1>
-    <p>Location: {{ option.location }}</p>
+{% for entry in entries %}
+    <h1>{{ entry.slot.date | date:"l F, j" }}<sup style="font-size: smaller;">{{ entry.slot.date | date:"S"}}</sup></h1>
+    <p>Location: {{ entry.location }}</p>
 
-    {% if students %}
+    {% if entry.students %}
         <ul>
-            {% for student in students %}
+            {% for student in entry.students %}
                 <li>{{ student.name }}</li>
             {% endfor %}
         </ul>
