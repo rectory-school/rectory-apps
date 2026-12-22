@@ -1,0 +1,26 @@
+name: uv.lock report
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    name: uv.lock Report
+    # Pull requests from forks get a read-only token, so they can't be commented on
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write # to post the comment
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the base commit's uv.lock is compared against
+      # Pinned to a commit because this third-party action gets a write token
+      - uses: mw-root/uv-lock-report@459802bf235b5ff0ece0c7f8c243084136a6d689 # v0.15.5
+        with:
+          github-token: ${{ github.token }}
+          output-format: table
