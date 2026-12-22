@@ -489,21 +489,19 @@ class GridGenerator:
                 if slot.editable_until < timezone.now() and not self._edit_past_lockout:
                     return False
 
-                if (
-                    current_signup_data
-                    and current_signup_data.admin_locked
-                    and not self._can_set_admin_locked
-                ):
-                    return False
+                # Locks protect a placement. There is none to protect if the
+                # option is no longer available, and the student needs a new one
+                if current_signup and current_signup.is_available:
+                    if current_signup.admin_locked and not self._can_set_admin_locked:
+                        return False
 
-                # If a student is set to an admin only option and the
-                # editor can't use admin only options, that's a lock
-                if (
-                    current_signup
-                    and current_signup.current_option.admin_only
-                    and not self._alow_admin_only
-                ):
-                    return False
+                    # If a student is set to an admin only option and the
+                    # editor can't use admin only options, that's a lock
+                    if (
+                        current_signup.current_option.admin_only
+                        and not self._alow_admin_only
+                    ):
+                        return False
 
                 return True
 

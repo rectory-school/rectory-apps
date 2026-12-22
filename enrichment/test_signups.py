@@ -322,3 +322,48 @@ def test_unassigned_view_includes_unavailable_signup(data, client, superuser):
     content = response.content.decode()
     assert "facilitator Teacher (unavailable)" in content
     assert 'data-unavailable="1"' in content
+
+
+@pytest.mark.usefixtures("static_files")
+@pytest.mark.parametrize("lock", ["admin_locked", "admin_only"])
+def test_advisor_can_replace_locked_signup_only_if_unavailable(data, client, lock):
+    _sign_up(data, data.first_slot)
+    if lock == "admin_locked":
+        Signup.objects.update(admin_locked=True)
+    else:
+        data.option.admin_only = True
+        data.option.save()
+
+    replacement = Option.objects.create(
+        teacher=data.option.teacher,
+        location="Gym",
+        start_date=data.option.start_date,
+    )
+    client.force_login(User.objects.create(email="advisor@example.org"))
+
+    def save() -> dict:
+        return client.post(
+            reverse("enrichment:assign-save"),
+            json.dumps(
+                {
+                    "slot_id": data.first_slot.pk,
+                    "student_id": data.student.pk,
+                    "option_id": replacement.pk,
+                }
+            ),
+            content_type="application/json",
+        ).json()
+
+    assert save() == {"success": False, "code": "slot-not-editable"}
+
+    data.option.not_available_on.add(data.first_slot)
+    response = client.get(
+        reverse("enrichment:assign"), {"date": data.first_slot.date.isoformat()}
+    )
+    grid = response.context["grid"]
+    assert grid.rows[0].slots[0].editable
+
+    assert save() == {"success": True}
+    signup = Signup.objects.get()
+    assert signup.option == replacement
+    assert not signup.admin_locked
