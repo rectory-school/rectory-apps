@@ -26,7 +26,10 @@ def teachers_for_students(
 
     relevant_class_ids: set[int] = {e.section_id for e in student_enrollments}
 
-    relevant_classes: Iterable[Class] = Class.objects.filter(pk__in=relevant_class_ids)
+    relevant_classes: Iterable[Class] = Class.objects.filter(
+        pk__in=relevant_class_ids,
+        course__preferred_teacher_exclusion__isnull=True,
+    )
 
     teacher_enrollments: Iterable[TeacherEnrollment] = TeacherEnrollment.objects.filter(
         section_id__in=relevant_class_ids

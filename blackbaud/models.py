@@ -204,6 +204,25 @@ class AdvisoryCourse(models.Model):
         return str(self.course)
 
 
+class PreferredTeacherExclusion(models.Model):
+    """A course that does not make its teachers preferred for its students"""
+
+    course = models.OneToOneField(
+        Course,
+        on_delete=models.DO_NOTHING,
+        limit_choices_to={"active": True},
+        related_name="preferred_teacher_exclusion",
+    )
+
+    history = HistoricalRecords()
+
+    class Meta:
+        ordering = ["course"]
+
+    def __str__(self):
+        return str(self.course)
+
+
 class AdvisorySchool(models.Model):
     """A limit on the schools that come up in advisory students"""
 
