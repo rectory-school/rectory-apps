@@ -1,6 +1,6 @@
 """Models for accounts"""
 
-from random import choice
+from secrets import choice
 from string import ascii_letters, digits
 
 from django.contrib.auth.models import AbstractUser, BaseUserManager
