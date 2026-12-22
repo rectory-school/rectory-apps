@@ -57,7 +57,7 @@ class SlotAdmin(admin.ModelAdmin):
             )
         return super().save_model(request, obj, form, change)
 
-    @admin.action(description="Reset edit time")
+    @admin.action(description="Reset edit time", permissions=["change"])
     def reset_edit_time(self, request, queryset):
         for slot in queryset:
             assert isinstance(slot, models.Slot)
@@ -143,11 +143,11 @@ class OptionAdmin(admin.ModelAdmin):
 
         return qs
 
-    @admin.action(description=_("Set end date to today"))
+    @admin.action(description=_("Set end date to today"), permissions=["change"])
     def disable_today(self, request, queryset):
         queryset.update(end_date=date.today())
 
-    @admin.action(description=_("Remove end date"))
+    @admin.action(description=_("Remove end date"), permissions=["change"])
     def remove_end_date(self, request, queryset):
         queryset.update(end_date=None)
 

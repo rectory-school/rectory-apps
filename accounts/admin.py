@@ -68,6 +68,7 @@ class UserAdmin(DjangoUserAdmin):
         if obj:
             return obj.password != ""
 
+    @admin.action(permissions=["change"])
     def clear_password(self, request: HttpRequest, queryset):
         """Clear the user's password to force a Google login"""
 
