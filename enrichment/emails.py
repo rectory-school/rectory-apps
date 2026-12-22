@@ -1,18 +1,22 @@
 from collections import defaultdict
+from collections.abc import Iterable
 from datetime import date, timedelta
-
-from typing import Any, DefaultDict, Iterable, NamedTuple, Optional
+from typing import Any, NamedTuple
 
 import premailer
-
 import structlog
+from django.conf import settings
+from django.template.loader import TemplateDoesNotExist, render_to_string
+from django.utils import timezone
 
+from blackbaud.advising import get_advisees, get_advisees_by_advisors
+from blackbaud.models import Student, Teacher
 from enrichment.models import (
-    Slot,
-    Signup,
     EmailConfig,
-    RelatedAddress as DefaultAddress,
+    Signup,
+    Slot,
 )
+from enrichment.models import RelatedAddress as DefaultAddress
 from enrichment.slots import (
     CurrentSelection,
     GridGenerator,
@@ -24,12 +28,7 @@ from enrichment.slots import (
     SlotID,
     StudentID,
 )
-from stored_mail.models import OutgoingMessage, RelatedAddress, ExtraHeader
-from blackbaud.advising import get_advisees_by_advisors, get_advisees
-from blackbaud.models import Student, Teacher
-from django.template.loader import render_to_string, TemplateDoesNotExist
-from django.utils import timezone
-from django.conf import settings
+from stored_mail.models import ExtraHeader, OutgoingMessage, RelatedAddress
 
 BASE_URL: str = settings.EMAIL_BASE_URL
 
@@ -217,7 +216,7 @@ def _unassigned_for_advisor(
     all_signups: _SignupIDs,
 ) -> OutgoingEmail | None:
     unassigned_students: set[Student] = set()
-    context_dict: DefaultDict[Slot, set[Student]] = defaultdict(set)
+    context_dict: defaultdict[Slot, set[Student]] = defaultdict(set)
 
     for slot in slots:
         slot_id = SlotID(slot.pk)
@@ -242,7 +241,7 @@ def _unassigned_for_advisor(
 
     context = {
         "advisor": advisor,
-        "deadline": min((slot.editable_until for slot in slots)) - timedelta(hours=1),
+        "deadline": min(slot.editable_until for slot in slots) - timedelta(hours=1),
         "count": len(unassigned_students),
         "base_url": BASE_URL,
         "slots": context_list,
@@ -320,7 +319,7 @@ def advisee_signups(cfg: EmailConfig, slots: set[Slot]) -> Iterable[OutgoingEmai
     subject = f"Enrichment assignment for {subject_dates}"
 
     for advisee in advisors_by_advisee.keys():
-        organized: list[tuple[GridSlot, Optional[GridOption]]] = []
+        organized: list[tuple[GridSlot, GridOption | None]] = []
         grid_student = grid.students_by_id[StudentID(advisee.pk)]
 
         for slot in ordered_slots:
@@ -373,11 +372,11 @@ def advisor_signups(cfg: EmailConfig, slots: set[Slot]) -> Iterable[OutgoingEmai
 
     for advisor, advisor_students in advisees_by_advisors.items():
         out: list[
-            tuple[GridSlot, list[tuple[GridStudent, Optional[CurrentSelection]]]]
+            tuple[GridSlot, list[tuple[GridStudent, CurrentSelection | None]]]
         ] = []
 
         for grid_slot in grid.slots:
-            rows: list[tuple[GridStudent, Optional[CurrentSelection]]] = []
+            rows: list[tuple[GridStudent, CurrentSelection | None]] = []
             for advisee in advisor_students:
                 grid_student = grid.students_by_id[StudentID(advisee.pk)]
                 key = (grid_student, grid_slot)

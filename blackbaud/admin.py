@@ -1,16 +1,12 @@
 from collections.abc import Iterable
-from typing import Set
-from django.db.models.query import QuerySet
-from django.http.request import HttpRequest
 
 import humanize
-
 from django.contrib import admin
+from django.db.models.query import QuerySet
+from django.http.request import HttpRequest
 from django.utils import timezone
 from django.utils.translation import gettext as _
-
 from solo.admin import SingletonModelAdmin
-
 
 from . import models
 
@@ -58,7 +54,7 @@ class NoChange(admin.ModelAdmin):
 class ChangeOnly(NoAdd, NoDelete):
     """Change only permissions"""
 
-    editable_fields: Set[str] = set()
+    editable_fields: set[str] = set()
 
     def get_fields(self, request, obj=None):
         if self.fields:

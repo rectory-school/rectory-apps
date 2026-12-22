@@ -1,11 +1,12 @@
 from datetime import date, datetime, time, timedelta
+
+from django import forms
 from django.contrib import admin
 from django.contrib.admin.widgets import AdminSplitDateTime
-from django import forms
+from django.db.models import Count, Q
 from django.utils import timezone
-
 from django.utils.translation import gettext_lazy as _
-from django.db.models import Q, Count
+
 from enrichment import models
 
 
@@ -36,7 +37,7 @@ class SlotForm(forms.ModelForm):
 
     class Meta:
         model = models.Slot
-        fields = "__all__"
+        fields = "__all__"  # noqa: DJ007
 
 
 @admin.register(models.Slot)

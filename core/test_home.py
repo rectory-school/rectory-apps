@@ -1,8 +1,8 @@
 """Tests to make sure we can render static URLs appropriately"""
 
+from django.template.response import TemplateResponse
 from django.test import Client
 from django.urls import reverse
-from django.template.response import TemplateResponse
 
 
 def test_home_url():

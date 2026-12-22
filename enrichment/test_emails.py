@@ -1,31 +1,28 @@
 """Tests for the email system"""
 
-from datetime import date, time, datetime, timedelta
-from typing import Sequence
+from collections.abc import Sequence
+from datetime import date, datetime, time, timedelta
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 import pytest
-
 from django.conf import settings
 
 import blackbaud.models
-
 from enrichment.emails import (
-    get_outgoing_messages,
-    unassigned_advisor,
-    OutgoingEmail,
     AddressPair,
+    OutgoingEmail,
     comma_format_list,
     deduplicate_address_pairs,
+    get_outgoing_messages,
+    unassigned_advisor,
 )
-
 from enrichment.models import (
-    EmailConfig,
-    RelatedAddress,
-    Option,
-    Slot,
     EMAIL_REPORT_CHOICES,
+    EmailConfig,
+    Option,
+    RelatedAddress,
+    Slot,
 )
 
 COMMA_LIST_EXPECTATIONS = (

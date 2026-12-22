@@ -1,9 +1,9 @@
 from datetime import date, timedelta
-import pytest
 from uuid import uuid4
 
-import blackbaud.models
+import pytest
 
+import blackbaud.models
 from blackbaud import advising
 
 

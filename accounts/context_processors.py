@@ -1,12 +1,11 @@
 """Template context processors for accounts"""
 
-from django.http import HttpRequest
-from django.urls import reverse
 from django.conf import settings
 from django.contrib.auth import REDIRECT_FIELD_NAME
+from django.http import HttpRequest
+from django.urls import reverse
 
 from .admin_staff_monkeypatch import patched_has_permission
-
 from .views import USER_DID_LOGOUT_KEY
 
 

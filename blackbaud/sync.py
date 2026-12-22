@@ -1,29 +1,24 @@
 """Synchronization methods for Blackbaud"""
 
-from datetime import datetime
 import time
-from typing import Callable, Dict, Iterable, List, Optional, TypeVar
 import urllib.parse
 from base64 import b64encode
+from collections.abc import Callable, Iterable
+from datetime import datetime
 
+import django.contrib.auth.models
+import requests
+from django.conf import settings
+from django.contrib.auth import get_user_model
+from django.db import transaction
+from django.utils import timezone
 from structlog import get_logger
 from structlog.stdlib import BoundLogger
 
-import requests
+from blackbaud import models
 
 log: BoundLogger = get_logger(__name__)
 
-
-from django.utils.translation import gettext as _
-from django.conf import settings
-from django.db import transaction
-from django.utils import timezone
-import django.contrib.auth.models
-from django.contrib.auth import get_user_model
-
-from blackbaud import models
-
-Model = TypeVar("Model", bound=models.SISModel)
 
 UserModel = get_user_model()
 
@@ -116,8 +111,8 @@ class API:
 
         params = {"limit": 100, "offset": 0}
 
-        records: List[Dict] = []
-        expected_count: Optional[int] = None
+        records: list[dict] = []
+        expected_count: int | None = None
 
         while expected_count is None or len(records) < expected_count:
             url = f"{self._api_base_url}{endpoint}?{urllib.parse.urlencode(params)}"
@@ -238,12 +233,12 @@ def _reconcile_teacher_group(
     group.user_set.set(desired_group_users)
 
 
-def _auto_sync(
+def _auto_sync[Model: models.SISModel](
     api: API,
     model: Model,
     endpoint: str,
-    transform: Callable[[Dict], Dict],
-) -> Dict[str, Model]:
+    transform: Callable[[dict], dict],
+) -> dict[str, Model]:
     """Perform an auto sync"""
 
     sis_data = api.get(endpoint)
@@ -251,11 +246,11 @@ def _auto_sync(
     return _inner_sync(model, sis_data, transform)
 
 
-def _inner_sync(
+def _inner_sync[Model: models.SISModel](
     model: Model,
-    sis_data: Dict,
-    transform: Callable[[Dict], Dict],
-) -> Dict[str, Model]:
+    sis_data: dict,
+    transform: Callable[[dict], dict],
+) -> dict[str, Model]:
     """Perform an auto-sync using the transforms"""
 
     fields = model._meta.get_fields()
@@ -271,7 +266,7 @@ def _inner_sync(
         if not field.auto_created and field.many_to_one
     }
 
-    def get_desired_attrs(row: Dict):
+    def get_desired_attrs(row: dict):
         attrs = transform(row)
         if "active" not in attrs:
             attrs["active"] = row["status"] == "active"
@@ -368,10 +363,10 @@ def _inner_sync(
 
 def _sync_enrollments(
     api: API,
-    schools: Dict[str, models.School],
-    teachers: Dict[str, models.Teacher],
-    students: Dict[str, models.Student],
-    classes: Dict[str, models.Class],
+    schools: dict[str, models.School],
+    teachers: dict[str, models.Teacher],
+    students: dict[str, models.Student],
+    classes: dict[str, models.Class],
 ):
     data = api.get("/afe-rostr/ims/oneroster/v1p1/enrollments")
 
@@ -399,19 +394,19 @@ def _sync_enrollments(
     )
 
 
-def _transform_schools(row: Dict):
+def _transform_schools(row: dict):
     return {
         "name": row["name"],
     }
 
 
-def _transform_course(row: Dict):
+def _transform_course(row: dict):
     return {
         "title": row["title"],
     }
 
 
-def _get_transform_teachers(schools: Dict[str, models.School]):
+def _get_transform_teachers(schools: dict[str, models.School]):
     def inner(row):
         return {
             "given_name": row["givenName"],
@@ -423,7 +418,7 @@ def _get_transform_teachers(schools: Dict[str, models.School]):
     return inner
 
 
-def _get_transform_students(schools: Dict[str, models.School]):
+def _get_transform_students(schools: dict[str, models.School]):
     def inner(row):
         return {
             "given_name": row["givenName"],
@@ -437,10 +432,10 @@ def _get_transform_students(schools: Dict[str, models.School]):
 
 
 def _get_transform_classes(
-    schools: Dict[str, models.School],
-    courses: Dict[str, models.Course],
+    schools: dict[str, models.School],
+    courses: dict[str, models.Course],
 ):
-    def inner(row: Dict):
+    def inner(row: dict):
         return {
             "title": row["title"],
             "school": schools[row["school"]["sourcedId"]],
@@ -451,9 +446,9 @@ def _get_transform_classes(
 
 
 def _get_transform_student_enrollments(
-    students: Dict[str, models.Student],
-    classes: Dict[str, models.Class],
-    schools: Dict[str, models.School],
+    students: dict[str, models.Student],
+    classes: dict[str, models.Class],
+    schools: dict[str, models.School],
 ):
     def inner(row):
         return {
@@ -468,9 +463,9 @@ def _get_transform_student_enrollments(
 
 
 def _get_transform_teacher_enrollments(
-    teachers: Dict[str, models.Teacher],
-    classes: Dict[str, models.Class],
-    schools: Dict[str, models.School],
+    teachers: dict[str, models.Teacher],
+    classes: dict[str, models.Class],
+    schools: dict[str, models.School],
 ):
     def inner(row):
         return {

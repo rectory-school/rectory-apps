@@ -1,14 +1,13 @@
 """Models for stored mail sender"""
 
-import email.utils
 import email.message
+import email.utils
 from email.headerregistry import Address
-from typing import List
 from uuid import uuid4
 
-from django.db import models
 from django.conf import settings
 from django.core.mail import EmailMessage, EmailMultiAlternatives
+from django.db import models
 
 FIELD_OPTIONS = (
     ("to", "To"),
@@ -17,7 +16,7 @@ FIELD_OPTIONS = (
     ("reply-to", "Reply To"),
 )
 
-_field_option_length = max((len(o[0]) for o in FIELD_OPTIONS))
+_field_option_length = max(len(o[0]) for o in FIELD_OPTIONS)
 
 
 class OutgoingMessage(models.Model):
@@ -37,6 +36,9 @@ class OutgoingMessage(models.Model):
     sent_at = models.DateTimeField(null=True, db_index=True)
     last_send_attempt = models.DateTimeField(null=True, db_index=True)
     discard_after = models.DateTimeField()
+
+    def __str__(self):
+        return f"Message {self.pk}"
 
     @property
     def message_id(self) -> str:
@@ -75,7 +77,7 @@ class OutgoingMessage(models.Model):
         }
 
         # Load to/cc/bcc/reply-to
-        all_addresses: List[RelatedAddress] = list(self.addresses.all())
+        all_addresses: list[RelatedAddress] = list(self.addresses.all())
         for mail_obj_key, addr_field_key in related_address_map.items():
             addresses = [addr for addr in all_addresses if addr.field == addr_field_key]
             kwargs[mail_obj_key] = [addr.encoded for addr in addresses]
@@ -97,9 +99,6 @@ class OutgoingMessage(models.Model):
 
         return msg
 
-    def __str__(self):
-        return f"Message {self.pk}"
-
 
 class RelatedAddress(models.Model):
     """Address to send an email to"""
@@ -111,14 +110,14 @@ class RelatedAddress(models.Model):
     )
     field = models.CharField(choices=FIELD_OPTIONS, max_length=_field_option_length)
 
+    class Meta:
+        unique_together = (("address", "message", "field"),)
+
     def __str__(self):
         if not self.name:
             return self.address
 
         return email.utils.formataddr((self.name, self.address))
-
-    class Meta:
-        unique_together = (("address", "message", "field"),)
 
     @property
     def addr_obj(self) -> Address:

@@ -1,6 +1,6 @@
 """Tests for the email system"""
 
-from datetime import date, time, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
@@ -9,17 +9,16 @@ from django.db import transaction
 from django.template import TemplateDoesNotExist
 
 import blackbaud.models
-
+from enrichment.emails import get_outgoing_messages
 from enrichment.models import (
-    EmailConfig,
-    RelatedAddress,
-    Option,
-    Signup,
-    Slot,
     EMAIL_REPORT_CHOICES,
     RELATED_ADDRESS_CHOICES,
+    EmailConfig,
+    Option,
+    RelatedAddress,
+    Signup,
+    Slot,
 )
-from enrichment.emails import get_outgoing_messages
 
 
 class Rollback(Exception):

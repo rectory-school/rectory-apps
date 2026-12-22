@@ -1,20 +1,21 @@
 """Advisory helper methods"""
 
+from collections.abc import Iterable
 from datetime import date
-from typing import Iterable, NamedTuple, Optional
-
-from blackbaud.models import (
-    School,
-    StudentEnrollment,
-    Teacher,
-    Student,
-    Course,
-    Class,
-    TeacherEnrollment,
-)
+from typing import NamedTuple
 
 from django.db.models import QuerySet
 from django.utils import timezone
+
+from blackbaud.models import (
+    Class,
+    Course,
+    School,
+    Student,
+    StudentEnrollment,
+    Teacher,
+    TeacherEnrollment,
+)
 
 
 class AdviseePair(NamedTuple):
@@ -43,9 +44,9 @@ def get_advisory_schools() -> QuerySet[School]:
 
 
 def get_advisees(
-    limit_teachers: Optional[Iterable[Teacher]] = None,
-    limit_students: Optional[Iterable[Student]] = None,
-    as_of: Optional[date] = None,
+    limit_teachers: Iterable[Teacher] | None = None,
+    limit_students: Iterable[Student] | None = None,
+    as_of: date | None = None,
 ) -> set[AdviseePair]:
     """Get the advisee/advisor pairs for a given set of students and/or teachers"""
 
@@ -99,14 +100,14 @@ def get_advisees(
 
 
 def get_advisees_by_advisors(
-    limit_teachers: Optional[Iterable[Teacher]] = None,
-    limit_students: Optional[Iterable[Student]] = None,
+    limit_teachers: Iterable[Teacher] | None = None,
+    limit_students: Iterable[Student] | None = None,
 ) -> dict[Teacher, set[Student]]:
 
     out: dict[Teacher, set[Student]] = {}
 
     for pair in get_advisees(limit_teachers, limit_students):
-        if not pair.teacher in out:
+        if pair.teacher not in out:
             out[pair.teacher] = set()
 
         out[pair.teacher].add(pair.student)

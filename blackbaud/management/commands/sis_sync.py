@@ -1,6 +1,7 @@
 """SIS Sync command"""
 
 from django.core.management.base import BaseCommand
+
 from blackbaud.sync import auto_sync
 
 

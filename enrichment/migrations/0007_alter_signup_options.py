@@ -80,7 +80,6 @@ def remove_change_signup(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ("enrichment", "0006_auto_20220921_1749"),
     ]

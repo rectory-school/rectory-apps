@@ -4,7 +4,6 @@ from django.db import migrations
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ("stored_mail", "0004_alter_outgoingmessage_discard_after"),
     ]

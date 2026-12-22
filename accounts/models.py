@@ -1,13 +1,11 @@
 """Models for accounts"""
 
-from typing import List
-from string import ascii_letters, digits
 from random import choice
+from string import ascii_letters, digits
 
 from django.contrib.auth.models import AbstractUser, BaseUserManager
 from django.db import models
 from django.utils.translation import gettext_lazy as _
-
 from solo.models import SingletonModel
 
 CODE_CHARACTERS = ascii_letters + digits
@@ -63,7 +61,7 @@ class User(AbstractUser):
     )
 
     USERNAME_FIELD = "email"
-    REQUIRED_FIELDS: List[str] = []
+    REQUIRED_FIELDS: list[str] = []
 
     objects = UserManager()
 

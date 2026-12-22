@@ -1,15 +1,13 @@
 """Scheduled jobs for enrichment"""
 
+import structlog
 from django.db import transaction
 from django.utils import timezone
-
-from job_runner.registration import register_job
 from job_runner.environment import RunEnv
+from job_runner.registration import register_job
 
-import structlog
-
-from .models import EmailConfig
 from .emails import execute_job
+from .models import EmailConfig
 
 log = structlog.get_logger()
 

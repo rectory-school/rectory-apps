@@ -1,12 +1,11 @@
 from datetime import datetime, timedelta
-from django.db import models
-from django.utils.translation import gettext as _
-from django.utils import timezone
-from django.conf import settings
+
 import django.contrib.auth.models
-
+from django.conf import settings
+from django.db import models
+from django.utils import timezone
+from django.utils.translation import gettext as _
 from simple_history.models import HistoricalRecords
-
 from solo.models import SingletonModel
 
 
@@ -68,6 +67,9 @@ class Teacher(SISModel):
     class Meta:
         ordering = ["family_name", "given_name"]
 
+    def __str__(self):
+        return self.full_name
+
     @property
     def full_name(self):
         return f"{self.given_name} {self.family_name}"
@@ -86,9 +88,6 @@ class Teacher(SISModel):
 
         return self.full_name
 
-    def __str__(self):
-        return self.full_name
-
 
 class Student(SISModel):
     given_name = models.CharField(max_length=256)
@@ -98,6 +97,9 @@ class Student(SISModel):
     email = models.EmailField(max_length=4096)
     grade = models.CharField(max_length=256)
     schools = models.ManyToManyField(School)
+
+    def __str__(self):
+        return self.display_name
 
     @property
     def display_name(self):
@@ -114,9 +116,6 @@ class Student(SISModel):
             return (self.family_name, self.nickname)
 
         return (self.family_name, self.given_name)
-
-    def __str__(self):
-        return self.display_name
 
 
 class Course(SISModel):
@@ -197,12 +196,12 @@ class AdvisoryCourse(models.Model):
 
     history = HistoricalRecords()
 
-    def __str__(self):
-        return str(self.course)
-
     class Meta:
         ordering = ["course"]
         permissions = (("view_advisor_list_report", "Can view advisor list reports"),)
+
+    def __str__(self):
+        return str(self.course)
 
 
 class AdvisorySchool(models.Model):
@@ -217,8 +216,8 @@ class AdvisorySchool(models.Model):
 
     history = HistoricalRecords()
 
-    def __str__(self):
-        return str(self.school)
-
     class Meta:
         ordering = ["school"]
+
+    def __str__(self):
+        return str(self.school)

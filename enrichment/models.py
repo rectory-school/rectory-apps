@@ -1,14 +1,13 @@
-from datetime import date, datetime, timedelta
-from typing import Iterator, Sequence
+from collections.abc import Iterator, Sequence
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from django.db import models
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
-
 from simple_history.models import HistoricalRecords
 
-from blackbaud.models import Teacher, Student
+from blackbaud.models import Student, Teacher
 
 WEEKDAY_CHOICES = (
     (0, "Monday"),
@@ -282,7 +281,7 @@ class EmailConfig(models.Model):
             _("Sunday"),
         ]
 
-        return [str(l) for i, l in enumerate(labels) if self.weekday_flags[i]]
+        return [str(label) for i, label in enumerate(labels) if self.weekday_flags[i]]
 
     @property
     def weekday_ints(self) -> set[int]:
@@ -297,7 +296,6 @@ class EmailConfig(models.Model):
 
         tzinfo = ZoneInfo(self.timezone)
 
-        today = date.today()
         effective_last_sent: datetime = self.created_at
         if self.last_sent:
             effective_last_sent = self.last_sent

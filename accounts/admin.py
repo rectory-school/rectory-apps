@@ -1,11 +1,10 @@
 """Admin for accounts"""
 
+from django import forms
 from django.contrib import admin, messages
 from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
-from django.utils.translation import gettext_lazy as _
-from django import forms
 from django.http import HttpRequest
-
+from django.utils.translation import gettext_lazy as _
 from solo.admin import SingletonModelAdmin
 
 from . import models

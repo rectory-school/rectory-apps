@@ -5,7 +5,6 @@ import django.utils.timezone
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ("enrichment", "0008_emailconfig_historicalemailconfig_relatedaddress"),
     ]

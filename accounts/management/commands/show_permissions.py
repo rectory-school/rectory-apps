@@ -1,9 +1,9 @@
 """Permission dump"""
 
-from typing import Iterable
-from django.core.management.base import BaseCommand
+from collections.abc import Iterable
 
 from django.contrib.auth.models import Permission
+from django.core.management.base import BaseCommand
 
 
 class Command(BaseCommand):

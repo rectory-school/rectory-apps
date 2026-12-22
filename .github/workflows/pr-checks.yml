@@ -22,7 +22,10 @@ jobs:
       # Each check runs even if an earlier one failed, so one push shows them all
       - name: Check formatting
         if: ${{ !cancelled() }}
-        run: uv run black --check .
+        run: uv run ruff format --check .
+      - name: Lint
+        if: ${{ !cancelled() }}
+        run: uv run ruff check .
       - name: Check for hanging migrations
         if: ${{ !cancelled() }}
         run: uv run python manage.py makemigrations --dry-run --check

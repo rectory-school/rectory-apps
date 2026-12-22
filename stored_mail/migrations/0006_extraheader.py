@@ -5,7 +5,6 @@ import django.db.models.deletion
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ("stored_mail", "0005_alter_relatedaddress_unique_together"),
     ]
