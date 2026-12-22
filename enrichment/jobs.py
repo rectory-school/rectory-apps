@@ -29,9 +29,12 @@ def tick_emails(env: RunEnv):
             if next_run <= now:
                 log.info("Preparing enrichment outgoing emails", job=job)
 
-                with transaction.atomic():
-                    try:
+                # The exception has to leave the atomic block for the messages
+                # created before the failure to be rolled back. Otherwise they
+                # would be sent, and then created again on the next tick.
+                try:
+                    with transaction.atomic():
                         execute_job(job, next_run.date())
-                        log.info("Finished creating outgoing emails", job=job)
-                    except Exception as exc:
-                        log.exception("Error when running job", exc=exc)
+                    log.info("Finished creating outgoing emails", job=job)
+                except Exception as exc:
+                    log.exception("Error when running job", exc=exc)

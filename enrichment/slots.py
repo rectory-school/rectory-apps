@@ -67,8 +67,11 @@ class GridOption(NamedTuple):
     start_date: date
     end_date: date | None
     admin_only: bool
-    exclude_from: frozenset[GridSlot]
-    only_available_on: frozenset[GridSlot]
+    # These hold every slot configured on the option, not just the slots in the
+    # grid. Otherwise, an option that is exclusive to slots outside of the grid
+    # would look like it has no restrictions at all.
+    exclude_from: frozenset[SlotID]
+    only_available_on: frozenset[SlotID]
     location_overrides: MappingProxyType[GridSlot, str]
 
     def location_on_slot(self, slot: GridSlot) -> str:
@@ -78,10 +81,10 @@ class GridOption(NamedTuple):
         return self.location
 
     def is_available_for_slot(self, slot: GridSlot) -> bool:
-        if slot in self.exclude_from:
+        if slot.id in self.exclude_from:
             return False
 
-        if self.only_available_on and slot not in self.only_available_on:
+        if self.only_available_on and slot.id not in self.only_available_on:
             return False
 
         if slot.date < self.start_date:
@@ -355,16 +358,6 @@ class GridGenerator:
                 )
 
             teacher = _teacher_to_grid(obj.teacher)
-            exclude_from = {
-                slot
-                for slot_id, slot in self.slots_by_id.items()
-                if slot_id in not_available_on_ids
-            }
-            only_available_on = {
-                slot
-                for slot_id, slot in self.slots_by_id.items()
-                if slot_id in only_available_on_ids
-            }
             location_overrides = {
                 self.slots_by_id[slot_id]: location
                 for (slot_id, location) in location_overrides_by_id.items()
@@ -378,8 +371,8 @@ class GridGenerator:
                 start_date=obj.start_date,
                 end_date=obj.end_date,
                 admin_only=obj.admin_only,
-                exclude_from=frozenset(exclude_from),
-                only_available_on=frozenset(only_available_on),
+                exclude_from=frozenset(not_available_on_ids),
+                only_available_on=frozenset(only_available_on_ids),
                 location_overrides=frozendict(location_overrides),  # type: ignore
             )
             out.add(option)

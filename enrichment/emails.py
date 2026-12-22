@@ -436,24 +436,23 @@ def facilitator_signups(cfg: EmailConfig, slots: set[Slot]) -> Iterable[Outgoing
             signups_by_option[concrete_option] = set()
 
     for signup in grid.signups:
-        option = signup.option
-        student = signup.student
+        # An option can be made unavailable after students are assigned to it.
+        # One bad assignment shouldn't stop every facilitator's email.
+        if not signup.assignment_is_valid:
+            log.warning(
+                "skipping signup for unavailable option",
+                slot_id=signup.slot.id,
+                option_id=signup.option.id,
+                student_id=signup.student.id,
+            )
+            continue
 
         concrete_option = ConcreteOption(
-            slot=slot,
-            option=option,
-            location=option.location_on_slot(slot),
+            slot=signup.slot,
+            option=signup.option,
+            location=signup.option.location_on_slot(signup.slot),
         )
-
-        try:
-            signups_by_option[concrete_option].add(student)
-        except KeyError as exc:
-            log.error(
-                "concrete option for signup missing",
-                concrete_option=concrete_option,
-                student=student,
-            )
-            raise exc
+        signups_by_option[concrete_option].add(signup.student)
 
     options_by_teacher: dict[GridTeacher, set[ConcreteOption]] = {}
     for concrete_option in signups_by_option:
