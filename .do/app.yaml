@@ -7,14 +7,6 @@
 alerts:
 - rule: DEPLOYMENT_FAILED
 - rule: DEPLOYMENT_LIVE
-databases:
-- cluster_name: app-9e0a325f-adc9-4568-a98f-caa9d82e9aac
-  db_name: db
-  db_user: db
-  engine: PG
-  name: db
-  production: true
-  version: '16'
 domains:
 - domain: apps.rectoryschool.org
   type: PRIMARY
@@ -26,7 +18,8 @@ envs:
   value: '${SECRET_KEY}'
 - key: DATABASE_URL
   scope: RUN_AND_BUILD_TIME
-  value: ${db.DATABASE_URL}
+  type: SECRET
+  value: '${DATABASE_URL}'
 - key: HOSTED_ENVIRONMENT
   scope: RUN_AND_BUILD_TIME
   value: 'TRUE'
@@ -92,11 +85,7 @@ jobs:
     registry: rectory-school
     repository: rectory-apps
     digest: ${IMAGE_DIGEST}
-- envs:
-  - key: DATABASE_URL
-    scope: RUN_TIME
-    value: ${db.DATABASE_URL}
-  instance_count: 1
+- instance_count: 1
   instance_size_slug: apps-s-1vcpu-0.5gb
   kind: PRE_DEPLOY
   name: safe-migrate
@@ -151,10 +140,6 @@ workers:
     rule: RESTART_COUNT
     value: 5
     window: ONE_HOUR
-  envs:
-  - key: DATABASE_URL
-    scope: RUN_TIME
-    value: ${db.DATABASE_URL}
   instance_count: 1
   instance_size_slug: apps-s-1vcpu-0.5gb
   name: background-job-runner
