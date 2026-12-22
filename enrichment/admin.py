@@ -67,6 +67,27 @@ class SlotAdmin(admin.ModelAdmin):
             )
             slot.save()
 
+    def get_deleted_objects(self, objs, request):
+        """Prevent deleting slots that an option is exclusive to.
+
+        An option with nothing in "only available on" is available on every slot,
+        so deleting the last slot in that list would remove the restriction."""
+
+        to_delete, model_count, perms_needed, protected = super().get_deleted_objects(
+            objs, request
+        )
+
+        slots = list(objs)
+        options = models.Option.objects.filter(only_available_on__in=slots)
+        exclusive = [
+            f"Option exclusive to this slot: {option}"
+            if len(slots) == 1
+            else f"Option exclusive to at least one of these slots: {option}"
+            for option in options.select_related("teacher").distinct()
+        ]
+
+        return to_delete, model_count, perms_needed, [*protected, *exclusive]
+
     @admin.display(description="Weekday")
     def weekday(self, obj: models.Slot) -> str:
         return obj.date.strftime("%A")
@@ -188,6 +209,8 @@ class SignupAdmin(admin.ModelAdmin):
     """Signup admin"""
 
     list_filter = (SignupDateFilter, "option__teacher")
+    # Allows finding all the signups on a slot in order to clear them
+    date_hierarchy = "slot__date"
     search_fields = (
         "option__teacher__family_name",
         "option__teacher__given_name",

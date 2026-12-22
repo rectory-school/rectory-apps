@@ -142,7 +142,8 @@ class LocationOverride(models.Model):
 class Signup(models.Model):
     """A student signed up for a slot"""
 
-    slot = models.ForeignKey(Slot, on_delete=models.CASCADE, db_index=True)
+    # Deleting a slot shouldn't silently take all of its assignments with it
+    slot = models.ForeignKey(Slot, on_delete=models.PROTECT, db_index=True)
     option = models.ForeignKey(Option, on_delete=models.DO_NOTHING, db_index=True)
     student = models.ForeignKey(Student, on_delete=models.DO_NOTHING, db_index=True)
     admin_locked = models.BooleanField()
