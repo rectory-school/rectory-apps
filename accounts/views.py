@@ -18,6 +18,7 @@ from django.http.response import HttpResponseBase, HttpResponseRedirect
 from django.template.loader import render_to_string
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext_lazy as _
 from django.views.generic import FormView, TemplateView
 from google.auth.transport import requests
@@ -76,7 +77,7 @@ class SocialLoginView(TemplateView):
             messages.error(request, "Google login is not enabled")
             return HttpResponseRedirect("accounts:login")
 
-        redirect_to = request.GET.get(REDIRECT_FIELD_NAME, "/")
+        redirect_to = _get_next_url(request, "/")
         credential = request.POST["credential"]
         id_info = id_token.verify_oauth2_token(
             credential, requests.Request(), settings.GOOGLE_OAUTH_CLIENT_ID
@@ -223,7 +224,7 @@ class EmailLoginView(FormView):
 def logout(request: HttpRequest):
     """Log out the user and flag their session to not log back in quickly"""
 
-    next_url = request.GET.get(REDIRECT_FIELD_NAME, "/")
+    next_url = _get_next_url(request, "/")
     auth_logout(request)
     request.session[USER_DID_LOGOUT_KEY] = True
     return HttpResponseRedirect(next_url)
@@ -232,7 +233,7 @@ def logout(request: HttpRequest):
 def reset_session(request: HttpRequest):
     """Clear the user's session"""
 
-    next_url = request.GET.get(REDIRECT_FIELD_NAME, "/")
+    next_url = _get_next_url(request, "/")
     request.session.flush()
     return HttpResponseRedirect(next_url)
 
@@ -278,10 +279,22 @@ def code_login(request: HttpRequest, code: str):
 
     login(request, obj.user)
 
-    if next_url:
-        return HttpResponseRedirect(next_url)
+    return HttpResponseRedirect(_get_next_url(request, reverse("home")))
 
-    return HttpResponseRedirect(reverse("home"))
+
+def _get_next_url(request: HttpRequest, default: str) -> str:
+    """The requested redirect URL if it's on this site, otherwise the default"""
+
+    next_url = request.GET.get(REDIRECT_FIELD_NAME)
+
+    if url_has_allowed_host_and_scheme(
+        next_url,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        return next_url
+
+    return default
 
 
 def _hosted_domain_allowed(id_info: dict) -> bool:
