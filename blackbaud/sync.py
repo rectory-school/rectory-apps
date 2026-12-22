@@ -5,7 +5,6 @@ import urllib.parse
 from base64 import b64encode
 from collections.abc import Callable, Iterable
 from datetime import datetime
-from typing import TypeVar
 
 import django.contrib.auth.models
 import requests
@@ -20,7 +19,6 @@ from blackbaud import models
 
 log: BoundLogger = get_logger(__name__)
 
-Model = TypeVar("Model", bound=models.SISModel)
 
 UserModel = get_user_model()
 
@@ -235,7 +233,7 @@ def _reconcile_teacher_group(
     group.user_set.set(desired_group_users)
 
 
-def _auto_sync(
+def _auto_sync[Model: models.SISModel](
     api: API,
     model: Model,
     endpoint: str,
@@ -248,7 +246,7 @@ def _auto_sync(
     return _inner_sync(model, sis_data, transform)
 
 
-def _inner_sync(
+def _inner_sync[Model: models.SISModel](
     model: Model,
     sis_data: dict,
     transform: Callable[[dict], dict],

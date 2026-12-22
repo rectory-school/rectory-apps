@@ -37,6 +37,9 @@ class OutgoingMessage(models.Model):
     last_send_attempt = models.DateTimeField(null=True, db_index=True)
     discard_after = models.DateTimeField()
 
+    def __str__(self):
+        return f"Message {self.pk}"
+
     @property
     def message_id(self) -> str:
         """Unique message ID"""
@@ -96,9 +99,6 @@ class OutgoingMessage(models.Model):
 
         return msg
 
-    def __str__(self):
-        return f"Message {self.pk}"
-
 
 class RelatedAddress(models.Model):
     """Address to send an email to"""
@@ -110,14 +110,14 @@ class RelatedAddress(models.Model):
     )
     field = models.CharField(choices=FIELD_OPTIONS, max_length=_field_option_length)
 
+    class Meta:
+        unique_together = (("address", "message", "field"),)
+
     def __str__(self):
         if not self.name:
             return self.address
 
         return email.utils.formataddr((self.name, self.address))
-
-    class Meta:
-        unique_together = (("address", "message", "field"),)
 
     @property
     def addr_obj(self) -> Address:
