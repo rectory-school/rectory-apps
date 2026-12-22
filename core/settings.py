@@ -10,14 +10,11 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/3.2/ref/settings/
 """
 
-from typing import Dict
-
-from pathlib import Path
 from email.utils import parseaddr
+from pathlib import Path
 from secrets import token_hex
 
 import environ
-
 import structlog
 
 try:
@@ -263,7 +260,7 @@ RESULTS_CACHE_SIZE = 2500
 
 ALIVENESS_URL = "/aliveness_check"
 
-LOGGING: Dict = {
+LOGGING: dict = {
     "version": 1,
     "disable_existing_loggers": False,
     "formatters": {

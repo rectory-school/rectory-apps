@@ -59,3 +59,13 @@ dev = [
 [tool.ruff]
 line-length = 88
 extend-exclude = ["node_modules", "scratch"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "DJ"]
+ignore = [
+    "E501",  # line length is handled by the formatter
+    "DJ008", # models without __str__
+    "DJ012", # model member ordering
+    "UP047", # PEP 695 generics
+]
+extend-per-file-ignores = { "**/migrations/*" = ["E", "F", "W", "I", "UP", "DJ"] }

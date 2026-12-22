@@ -1,16 +1,16 @@
 from datetime import date
-import pytest
-
 from uuid import uuid4
 
+import pytest
+
 from blackbaud.models import (
-    Teacher,
-    Student,
-    School,
-    Course,
     Class,
-    TeacherEnrollment,
+    Course,
+    School,
+    Student,
     StudentEnrollment,
+    Teacher,
+    TeacherEnrollment,
 )
 from blackbaud.students import teachers_for_students
 

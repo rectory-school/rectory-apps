@@ -4,25 +4,18 @@ from datetime import date, datetime
 from functools import cached_property
 from types import MappingProxyType
 from typing import (
-    Dict,
-    List,
     NamedTuple,
     NewType,
-    Optional,
-    Set,
-    Tuple,
-    FrozenSet,
 )
 
-from frozendict.core import frozendict
-
-from django.db.models import QuerySet, Q
+from django.db.models import Q, QuerySet
 from django.utils import timezone
+from frozendict.core import frozendict
 
 from accounts.models import User
 from blackbaud.models import Student, Teacher
 from blackbaud.students import teachers_for_students
-from enrichment.models import Slot, Option, Signup
+from enrichment.models import Option, Signup, Slot
 
 SlotID = NewType("SlotID", int)
 StudentID = NewType("StudentID", int)
@@ -72,10 +65,10 @@ class GridOption(NamedTuple):
     location: str
     description: str
     start_date: date
-    end_date: Optional[date]
+    end_date: date | None
     admin_only: bool
-    exclude_from: FrozenSet[GridSlot]
-    only_available_on: FrozenSet[GridSlot]
+    exclude_from: frozenset[GridSlot]
+    only_available_on: frozenset[GridSlot]
     location_overrides: MappingProxyType[GridSlot, str]
 
     def location_on_slot(self, slot: GridSlot) -> str:
@@ -88,7 +81,7 @@ class GridOption(NamedTuple):
         if slot in self.exclude_from:
             return False
 
-        if self.only_available_on and not slot in self.only_available_on:
+        if self.only_available_on and slot not in self.only_available_on:
             return False
 
         if slot.date < self.start_date:
@@ -168,21 +161,21 @@ class CurrentSelection(NamedTuple):
 class GridRowSlot(NamedTuple):
     student: GridStudent
     slot: GridSlot
-    currently_selected: Optional[CurrentSelection]
-    preferred_options: List[GridOption]
-    remaining_options: List[GridOption]
+    currently_selected: CurrentSelection | None
+    preferred_options: list[GridOption]
+    remaining_options: list[GridOption]
     editable: bool
 
     @property
-    def preferred_option_ids(self) -> List[int]:
+    def preferred_option_ids(self) -> list[int]:
         return [opt.id for opt in self.preferred_options]
 
     @property
-    def remaining_option_ids(self) -> List[int]:
+    def remaining_option_ids(self) -> list[int]:
         return [opt.id for opt in self.remaining_options]
 
     @property
-    def current_option_id(self) -> Optional[int]:
+    def current_option_id(self) -> int | None:
         if self.currently_selected:
             return self.currently_selected.current_option.id
 
@@ -198,12 +191,12 @@ class GridRowSlot(NamedTuple):
 
 class GridRow(NamedTuple):
     student: GridStudent
-    slots: List[GridRowSlot]
+    slots: list[GridRowSlot]
 
 
 class PivotedGridRow(NamedTuple):
     slot: GridSlot
-    students: List[GridRowSlot]
+    students: list[GridRowSlot]
 
 
 class GridSignup(NamedTuple):
@@ -227,8 +220,8 @@ class GridGenerator:
     def __init__(
         self,
         user: User | None,
-        slots: List[Slot],
-        students: List[Student],
+        slots: list[Slot],
+        students: list[Student],
     ):
         self._user = user
         self._slots = slots
@@ -253,16 +246,16 @@ class GridGenerator:
         return self._user.has_perm("enrichment.use_admin_only_options")
 
     @cached_property
-    def slots(self) -> List[GridSlot]:
+    def slots(self) -> list[GridSlot]:
         slots = (_slot_to_grid(obj) for obj in self._slots)
         return sorted(slots, key=lambda gs: (gs.date, gs.id))
 
     @cached_property
-    def slots_by_id(self) -> Dict[SlotID, GridSlot]:
+    def slots_by_id(self) -> dict[SlotID, GridSlot]:
         return {slot.id: slot for slot in self.slots}
 
     @cached_property
-    def students(self) -> List[GridStudent]:
+    def students(self) -> list[GridStudent]:
         def transform(obj: Student) -> GridStudent:
             return GridStudent(
                 id=StudentID(obj.pk),
@@ -277,7 +270,7 @@ class GridGenerator:
         )
 
     @cached_property
-    def students_by_id(self) -> Dict[StudentID, GridStudent]:
+    def students_by_id(self) -> dict[StudentID, GridStudent]:
         return {obj.id: obj for obj in self.students}
 
     @cached_property
@@ -301,7 +294,7 @@ class GridGenerator:
         }
 
     @cached_property
-    def signups(self) -> Set[GridSignup]:
+    def signups(self) -> set[GridSignup]:
         def get(row: _RawSignup) -> GridSignup:
             slot = self.slots_by_id[row.slot_id]
             option = self.options_by_id[row.option_id]
@@ -319,8 +312,8 @@ class GridGenerator:
         return {get(row) for row in self._raw_signups}
 
     @cached_property
-    def all_options(self) -> Set[GridOption]:
-        out: Set[GridOption] = set()
+    def all_options(self) -> set[GridOption]:
+        out: set[GridOption] = set()
 
         used_ids = {signup.option_id for signup in self._raw_signups}
         relevant_option_query = Q(pk__in=used_ids)
@@ -346,9 +339,9 @@ class GridGenerator:
 
         for obj in options:
             id = OptionID(obj.pk)
-            not_available_on_ids: Set[SlotID] = set()
-            only_available_on_ids: Set[SlotID] = set()
-            location_overrides_by_id: Dict[SlotID, str] = {}
+            not_available_on_ids: set[SlotID] = set()
+            only_available_on_ids: set[SlotID] = set()
+            location_overrides_by_id: dict[SlotID, str] = {}
 
             for db_slot in obj.not_available_on.all():
                 not_available_on_ids.add(SlotID(db_slot.pk))
@@ -394,8 +387,8 @@ class GridGenerator:
         return out
 
     @cached_property
-    def options_by_slot(self) -> Dict[GridSlot, Set[GridOption]]:
-        out: Dict[GridSlot, set[GridOption]] = {}
+    def options_by_slot(self) -> dict[GridSlot, set[GridOption]]:
+        out: dict[GridSlot, set[GridOption]] = {}
 
         for slot in self.slots:
             out[slot] = set()
@@ -407,22 +400,22 @@ class GridGenerator:
         return out
 
     @cached_property
-    def options_by_id(self) -> Dict[OptionID, GridOption]:
+    def options_by_id(self) -> dict[OptionID, GridOption]:
         return {obj.id: obj for obj in self.all_options}
 
     @property
-    def options_for_json(self) -> Dict[OptionID, dict]:
+    def options_for_json(self) -> dict[OptionID, dict]:
         return {obj.id: obj.jsonable for obj in self.all_options}
 
     @cached_property
-    def grid_row_slots(self) -> Dict[Tuple[GridStudent, GridSlot], GridRowSlot]:
-        out: Dict[Tuple[GridStudent, GridSlot], GridRowSlot] = {}
+    def grid_row_slots(self) -> dict[tuple[GridStudent, GridSlot], GridRowSlot]:
+        out: dict[tuple[GridStudent, GridSlot], GridRowSlot] = {}
 
         organized_signups = {(row.slot.id, row.student.id): row for row in self.signups}
 
         def get_grid_row(student: GridStudent, slot: GridSlot) -> GridRowSlot:
             current_signup_data = organized_signups.get((slot.id, student.id))
-            current_signup: Optional[CurrentSelection] = None
+            current_signup: CurrentSelection | None = None
             if current_signup_data:
                 current_signup = CurrentSelection(
                     slot,
@@ -487,10 +480,10 @@ class GridGenerator:
         return out
 
     @cached_property
-    def rows(self) -> List[GridRow]:
+    def rows(self) -> list[GridRow]:
         """Get the grid rows"""
 
-        out: List[GridRow] = []
+        out: list[GridRow] = []
 
         for student in self.students:
             grid_rows = [self.grid_row_slots[(student, slot)] for slot in self.slots]
@@ -499,7 +492,7 @@ class GridGenerator:
         return out
 
     @cached_property
-    def pivoted_rows(self) -> List[PivotedGridRow]:
+    def pivoted_rows(self) -> list[PivotedGridRow]:
         """The pivoted rows, where each row is a date"""
 
         out: list[PivotedGridRow] = []
@@ -513,20 +506,20 @@ class GridGenerator:
         return out
 
     @cached_property
-    def dates(self) -> Set[date]:
+    def dates(self) -> set[date]:
         return {slot.date for slot in self.slots}
 
     @cached_property
     def student_teacher_associations(
         self,
-    ) -> Dict[Tuple[GridStudent, date], Set[GridTeacher]]:
+    ) -> dict[tuple[GridStudent, date], set[GridTeacher]]:
         db_data = teachers_for_students(self._students, dates=self.dates)
 
-        out: Dict[Tuple[GridStudent, date], Set[GridTeacher]] = {}
+        out: dict[tuple[GridStudent, date], set[GridTeacher]] = {}
 
-        for (db_student, date), db_teachers in db_data.items():
+        for (db_student, day), db_teachers in db_data.items():
             student = self.students_by_id[StudentID(db_student.pk)]
-            out[(student, date)] = {
+            out[(student, day)] = {
                 _teacher_to_grid(db_teacher) for db_teacher in db_teachers
             }
 

@@ -1,12 +1,11 @@
 from datetime import datetime, timedelta
-from django.db import models
-from django.utils.translation import gettext as _
-from django.utils import timezone
-from django.conf import settings
+
 import django.contrib.auth.models
-
+from django.conf import settings
+from django.db import models
+from django.utils import timezone
+from django.utils.translation import gettext as _
 from simple_history.models import HistoricalRecords
-
 from solo.models import SingletonModel
 
 

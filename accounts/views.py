@@ -1,30 +1,27 @@
 """Accounts views"""
 
-from typing import Dict, Any
 from datetime import timedelta
+from typing import Any
 
 import structlog
-
-from google.oauth2 import id_token
-from google.auth.transport import requests
-
-from django.http.response import HttpResponseRedirect, HttpResponseBase
-from django.http import HttpRequest, HttpResponse
-from django.contrib.auth.views import LoginView
-from django.contrib.auth import REDIRECT_FIELD_NAME, logout as auth_logout
-from django.views.generic import TemplateView, FormView
-from django.contrib.auth import get_user_model, login
-from django.http import JsonResponse
-from django.urls import reverse, reverse_lazy
-from django.contrib import messages
-from django.utils import timezone
-from django.utils.translation import gettext_lazy as _
 from django import forms
-from django.forms import ValidationError
 from django.conf import settings
-from django.template.loader import render_to_string
+from django.contrib import messages
+from django.contrib.auth import REDIRECT_FIELD_NAME, get_user_model, login
+from django.contrib.auth import logout as auth_logout
+from django.contrib.auth.views import LoginView
 from django.core.mail import send_mail
 from django.db import transaction
+from django.forms import ValidationError
+from django.http import HttpRequest, HttpResponse, JsonResponse
+from django.http.response import HttpResponseBase, HttpResponseRedirect
+from django.template.loader import render_to_string
+from django.urls import reverse, reverse_lazy
+from django.utils import timezone
+from django.utils.translation import gettext_lazy as _
+from django.views.generic import FormView, TemplateView
+from google.auth.transport import requests
+from google.oauth2 import id_token
 
 from . import models
 
@@ -57,7 +54,7 @@ class SocialLoginView(TemplateView):
 
         return super().dispatch(request, *args, **kwargs)
 
-    def get_context_data(self, **kwargs: Any) -> Dict[str, Any]:
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         context = super().get_context_data()
         context["disable_auto_login"] = True
         next_parameter = self.request.GET.get(REDIRECT_FIELD_NAME)
@@ -153,7 +150,7 @@ class NativeLoginView(LoginView):
 
     template_name = "accounts/login_native.html"
 
-    def get_context_data(self, **kwargs: Any) -> Dict[str, Any]:
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         context = super().get_context_data(**kwargs)
 
         context["disable_auto_login"] = True

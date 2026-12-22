@@ -1,29 +1,30 @@
 """Calculations about students"""
 
 from collections import defaultdict
+from collections.abc import Iterable
 from datetime import date
-from typing import DefaultDict, Dict, Iterable, Sequence, Set, Tuple
+
 from blackbaud.models import (
-    Student,
-    Teacher,
-    StudentEnrollment,
-    TeacherEnrollment,
     Class,
+    Student,
+    StudentEnrollment,
+    Teacher,
+    TeacherEnrollment,
 )
 
 
 def teachers_for_students(
-    students: Iterable[Student], dates: Set[date]
-) -> Dict[Tuple[Student, date], Set[Teacher]]:
+    students: Iterable[Student], dates: set[date]
+) -> dict[tuple[Student, date], set[Teacher]]:
     """Get the teachers that a relevant to a collection
     of students for a set of given dates"""
 
     student_enrollments: Iterable[StudentEnrollment] = StudentEnrollment.objects.filter(
         student__in=students
     )
-    students_by_id: Dict[int, Student] = {obj.pk: obj for obj in students}
+    students_by_id: dict[int, Student] = {obj.pk: obj for obj in students}
 
-    relevant_class_ids: Set[int] = {e.section_id for e in student_enrollments}
+    relevant_class_ids: set[int] = {e.section_id for e in student_enrollments}
 
     relevant_classes: Iterable[Class] = Class.objects.filter(pk__in=relevant_class_ids)
 
@@ -36,10 +37,10 @@ def teachers_for_students(
 
     teachers_by_id = {obj.pk: obj for obj in teachers}
 
-    teacher_enrollments_by_section_id: DefaultDict[int, Set[TeacherEnrollment]] = (
+    teacher_enrollments_by_section_id: defaultdict[int, set[TeacherEnrollment]] = (
         defaultdict(set)
     )
-    student_enrollments_by_section_id: DefaultDict[int, Set[StudentEnrollment]] = (
+    student_enrollments_by_section_id: defaultdict[int, set[StudentEnrollment]] = (
         defaultdict(set)
     )
 
@@ -51,7 +52,7 @@ def teachers_for_students(
 
     # Pre-create the return dictionary so we are guaranteed
     # to have every student/date pair for return
-    out: Dict[Tuple[Student, date], Set[Teacher]] = {
+    out: dict[tuple[Student, date], set[Teacher]] = {
         (s, d): set() for s in students for d in dates
     }
 

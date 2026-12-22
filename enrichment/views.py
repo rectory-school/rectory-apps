@@ -1,37 +1,36 @@
+import json
+import urllib.parse
 from collections import defaultdict
 from datetime import date, timedelta
 from functools import cached_property
-import json
-import structlog
-from typing import Any, DefaultDict, Dict, List, Optional, Set, Tuple
-import urllib.parse
+from typing import Any
 
+import structlog
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin, PermissionRequiredMixin
-from django.views import View
-from django.views.generic import TemplateView
-from django.views.decorators.http import require_http_methods
 from django.core.exceptions import SuspiciousOperation
-from django.http import HttpRequest, JsonResponse, HttpResponseRedirect
-from django.shortcuts import get_object_or_404
 from django.db.models import Q
+from django.http import HttpRequest, HttpResponseRedirect, JsonResponse
+from django.shortcuts import get_object_or_404
 from django.urls import reverse
-
+from django.views import View
+from django.views.decorators.http import require_http_methods
+from django.views.generic import TemplateView
 from pydantic import BaseModel, ValidationError, field_validator
 
 import accounts.models
-from blackbaud.models import Student, Teacher, AdvisoryCourse, AdvisorySchool
 from blackbaud.advising import get_advisees
-from enrichment.models import Slot, Option, Signup
+from blackbaud.models import AdvisoryCourse, AdvisorySchool, Student, Teacher
+from enrichment.models import Option, Signup, Slot
 from enrichment.slots import (
     GridGenerator,
     GridOption,
     GridRowSlot,
-    SlotID,
-    StudentID,
+    GridSignup,
     GridSlot,
     GridStudent,
-    GridSignup,
+    SlotID,
+    StudentID,
 )
 
 log = structlog.get_logger()
@@ -48,7 +47,7 @@ class BaseDateMixin(View):
         return get_monday()
 
     @cached_property
-    def slots(self) -> List[Slot]:
+    def slots(self) -> list[Slot]:
         base_date = self.get_base_date()
 
         return sorted(
@@ -86,7 +85,7 @@ class AssignOtherAdviseePermissionRequired(AnyPermissionRequiredMixin):
 class Index(LoginRequiredMixin, TemplateView):
     template_name = "enrichment/index.html"
 
-    def get_context_data(self, **kwargs: Any) -> Dict[str, Any]:
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         active_advisory_courses = AdvisoryCourse.objects.filter(course__active=True)
         active_advisory_schools = AdvisorySchool.objects.filter(school__active=True)
 
@@ -115,8 +114,8 @@ class AssignView(LoginRequiredMixin, BaseDateMixin, TemplateView):
         return user
 
     @cached_property
-    def students(self) -> List[Student]:
-        teachers: Set[Teacher] = set(
+    def students(self) -> list[Student]:
+        teachers: set[Teacher] = set(
             Teacher.objects.filter(active=True, email=self.user.email)
         )
 
@@ -147,7 +146,7 @@ class AssignView(LoginRequiredMixin, BaseDateMixin, TemplateView):
 
         return super().get(request, *args, **kwargs)
 
-    def get_context_data(self, **kwargs) -> Dict[str, Any]:
+    def get_context_data(self, **kwargs) -> dict[str, Any]:
         context = super().get_context_data(**kwargs)
         base_date = self.get_base_date()
         today = get_monday()
@@ -160,7 +159,7 @@ class AssignView(LoginRequiredMixin, BaseDateMixin, TemplateView):
 
         current_url = self.request.get_full_path()
 
-        def get_week_jump(d: date) -> Tuple[str, date]:
+        def get_week_jump(d: date) -> tuple[str, date]:
             url_parts = urllib.parse.urlparse(current_url)
             query_params = dict(urllib.parse.parse_qsl(url_parts.query))
             query_params.update({"date": d.strftime("%Y-%m-%d")})
@@ -186,7 +185,7 @@ class AssignAllView(AssignAllPermissionRequired, AssignView):
         return "All Advisees"
 
     @cached_property
-    def students(self) -> List[Student]:
+    def students(self) -> list[Student]:
         all_students = {pair.student for pair in get_advisees()}
         return sorted(
             all_students,
@@ -205,7 +204,7 @@ class AssignForAdvisorView(AssignOtherAdviseePermissionRequired, AssignView):
         return get_object_or_404(Teacher, pk=self.kwargs["teacher_id"])
 
     @cached_property
-    def students(self) -> List[Student]:
+    def students(self) -> list[Student]:
         students = sorted(
             {pair.student for pair in get_advisees([self.teacher])},
             key=lambda obj: (obj.family_name, obj.nickname, obj.given_name),
@@ -221,14 +220,14 @@ class AssignUnassignedView(AssignAllView):
         return "Unassigned Advisees"
 
     @cached_property
-    def students(self) -> List[Student]:
+    def students(self) -> list[Student]:
         slots = set(self.slots)
         students = super().students
 
         signups = Signup.objects.filter(
             slot__in=slots, student__in=students
         ).select_related("student", "slot")
-        signups_by_student: DefaultDict[Student, Set[Slot]] = defaultdict(set)
+        signups_by_student: defaultdict[Student, set[Slot]] = defaultdict(set)
         for signup in signups:
             signups_by_student[signup.student].add(signup.slot)
 
@@ -242,7 +241,7 @@ class AssignUnassignedView(AssignAllView):
 class AdviseeListView(AssignAllPermissionRequired, TemplateView):
     template_name = "enrichment/advisee_list.html"
 
-    def get_context_data(self, **kwargs: Any) -> Dict[str, Any]:
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         context = super().get_context_data(**kwargs)
 
         advisees = sorted(
@@ -261,7 +260,7 @@ class AdviseeListView(AssignAllPermissionRequired, TemplateView):
 class AdvisorListView(AssignOtherAdviseePermissionRequired, TemplateView):
     template_name = "enrichment/advisor_list.html"
 
-    def get_context_data(self, **kwargs: Any) -> Dict[str, Any]:
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         context = super().get_context_data(**kwargs)
 
         advisors = sorted(
@@ -289,11 +288,11 @@ class AssignByStudentView(AssignAllView):
         return get_object_or_404(Student, pk=self.kwargs["student_id"])
 
     @cached_property
-    def students(self) -> List[Student]:
+    def students(self) -> list[Student]:
         return [self.student]
 
     @cached_property
-    def slots(self) -> List[Slot]:
+    def slots(self) -> list[Slot]:
         date_from = self.get_base_date()
         date_to = date_from + timedelta(days=180)
 
@@ -307,7 +306,7 @@ class WeeklyReportView(PermissionRequiredMixin, BaseDateMixin, TemplateView):
     permission_required = "enrichment.view_reports"
     template_name = "enrichment/weekly_report.html"
 
-    def get_context_data(self, **kwargs: Any) -> Dict[str, Any]:
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         students = {pair.student for pair in get_advisees()}
         sorted_students = sorted(students, key=lambda obj: obj.sort_key)
         assert isinstance(self.request.user, accounts.models.User)
@@ -319,7 +318,7 @@ class WeeklyReportView(PermissionRequiredMixin, BaseDateMixin, TemplateView):
 
         grid_students = set(grid.students)
 
-        by_student: dict[GridSlot, dict[GridStudent, Optional[GridSignup]]] = {}
+        by_student: dict[GridSlot, dict[GridStudent, GridSignup | None]] = {}
         by_option: dict[GridSlot, dict[GridOption, set[GridSignup]]] = {}
         badly_assigned: dict[GridSlot, set[GridSignup]] = {}
 
@@ -412,7 +411,7 @@ class WeeklyReportView(PermissionRequiredMixin, BaseDateMixin, TemplateView):
         }
 
 
-def get_monday(d: Optional[date] = None):
+def get_monday(d: date | None = None):
     today = date.today()
     if d:
         today = d

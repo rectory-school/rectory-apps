@@ -1,6 +1,5 @@
 """Tests for sync utilities"""
 
-from base64 import encode
 import pytest
 
 from blackbaud.sync import encode_token

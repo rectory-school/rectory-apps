@@ -1,17 +1,17 @@
 """Core template tags"""
 
-from typing import List, Optional, Sequence
-from django import template
-from django.utils.safestring import mark_safe
-from django.urls import reverse, NoReverseMatch
+from collections.abc import Sequence
 
-from htmlBuilder import tags, attributes
+from django import template
+from django.urls import NoReverseMatch, reverse
+from django.utils.safestring import mark_safe
+from htmlBuilder import attributes, tags
 
 from accounts.admin_staff_monkeypatch import patched_has_permission
 
 register = template.Library()
 
-ClassList = Optional[List[str]]
+ClassList = list[str] | None
 
 
 @register.simple_tag(takes_context=True)
@@ -40,7 +40,7 @@ def auth_button(context):
 
 @register.simple_tag(takes_context=True)
 def nav_item(
-    context, title: str, url_name: str, required_permission: Optional[str] = None
+    context, title: str, url_name: str, required_permission: str | None = None
 ):
     """Determine if the active URL is the current URL"""
 

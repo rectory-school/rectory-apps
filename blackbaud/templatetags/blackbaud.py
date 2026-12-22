@@ -1,9 +1,8 @@
-from typing import Dict, Optional
 from django import template
 from django.contrib.auth.models import AbstractBaseUser, AnonymousUser
 
-from blackbaud.models import Teacher
 from blackbaud.advising import get_advisees
+from blackbaud.models import Teacher
 
 register = template.Library()
 
@@ -12,14 +11,14 @@ IS_TEACHER_CACHE_KEY = "_is_teacher"
 IS_ADVISOR_CACHE_KEY = "_is_advisor"
 
 
-def _get_cache(context: Dict) -> Dict:
-    if not GLOBAL_CACHE_KEY in context:
+def _get_cache(context: dict) -> dict:
+    if GLOBAL_CACHE_KEY not in context:
         context[GLOBAL_CACHE_KEY] = {}
 
     return context[GLOBAL_CACHE_KEY]
 
 
-def _get_user(context: Dict) -> Optional[AbstractBaseUser]:
+def _get_user(context: dict) -> AbstractBaseUser | None:
     request = context["request"]
 
     user: AbstractBaseUser | AnonymousUser = request.user

@@ -1,19 +1,16 @@
 """Periodic jobs for sending email"""
 
-from typing import Optional
-
 from datetime import timedelta
 
+from django.conf import settings
+from django.db import transaction
+from django.db.models import Q
+from django.utils import timezone
+from job_runner.environment import RunEnv
+from job_runner.registration import register_job
 from structlog import get_logger
 from structlog.stdlib import BoundLogger
 
-from django.utils import timezone
-from django.db import transaction
-from django.db.models import Q
-from django.conf import settings
-
-from job_runner.registration import register_job
-from job_runner.environment import RunEnv
 from . import models
 
 log: BoundLogger = get_logger(__name__)
@@ -35,7 +32,7 @@ def send_emails(env: RunEnv):
 
         candidate_query = last_attempt_query & not_discarded_query & sent_at_query
 
-        to_send: Optional[models.OutgoingMessage] = (
+        to_send: models.OutgoingMessage | None = (
             models.OutgoingMessage.objects.filter(candidate_query)
             .select_for_update(skip_locked=True)
             .first()

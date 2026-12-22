@@ -1,8 +1,6 @@
-from typing import Optional
-
 from django.utils.functional import SimpleLazyObject
 
-from blackbaud.models import Teacher, Student
+from blackbaud.models import Student, Teacher
 
 
 class AcademicRequestMiddleware:
@@ -10,13 +8,13 @@ class AcademicRequestMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
-        def get_student() -> Optional[Student]:
+        def get_student() -> Student | None:
             if request.user.is_anonymous:
                 return None
 
             return Student.objects.filter(email=request.user.email).first()
 
-        def get_teacher() -> Optional[Teacher]:
+        def get_teacher() -> Teacher | None:
             if request.user.is_anonymous:
                 return None
 

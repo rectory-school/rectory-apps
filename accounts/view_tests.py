@@ -1,13 +1,13 @@
-import pytest
-
 from datetime import timedelta
 
+import pytest
+from django.contrib import auth
+from django.core import mail
+from django.http.response import HttpResponseRedirect
 from django.test.client import Client
 from django.urls import reverse
-from django.http.response import HttpResponseRedirect
-from django.core import mail
 from django.utils import timezone
-from django.contrib import auth
+
 from . import models
 
 

@@ -1,13 +1,13 @@
 """General SIS views"""
 
-from typing import Any, DefaultDict, Dict, List
 from collections import defaultdict
-from django.views.generic import TemplateView
-from django.contrib.auth.mixins import PermissionRequiredMixin, LoginRequiredMixin
+from typing import Any
 
-from blackbaud.models import Teacher, Student
+from django.contrib.auth.mixins import LoginRequiredMixin, PermissionRequiredMixin
+from django.views.generic import TemplateView
 
 from blackbaud.advising import get_advisees
+from blackbaud.models import Student, Teacher
 
 
 class Index(LoginRequiredMixin, TemplateView):
@@ -19,7 +19,7 @@ class AdviseeReport(PermissionRequiredMixin, TemplateView):
 
     permission_required = "blackbaud.view_advisor_list_report"
 
-    def get_context_data(self, **kwargs: Dict[str, Any]) -> Dict[str, Any]:
+    def get_context_data(self, **kwargs: dict[str, Any]) -> dict[str, Any]:
         context = super().get_context_data(**kwargs)
         advisees = get_advisees()
         advisee_list = sorted(
@@ -27,7 +27,7 @@ class AdviseeReport(PermissionRequiredMixin, TemplateView):
             key=lambda pair: (pair.student.family_name, pair.student.given_name),
         )
 
-        advisees_by_advisor: DefaultDict[Teacher, List[Student]] = defaultdict(list)
+        advisees_by_advisor: defaultdict[Teacher, list[Student]] = defaultdict(list)
         for pair in advisees:
             advisees_by_advisor[pair.teacher].append(pair.student)
 
