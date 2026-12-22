@@ -249,6 +249,29 @@ class AdvisoryClassAdmin(admin.ModelAdmin):
         return obj.course.title
 
 
+@admin.register(models.PreferredTeacherExclusion)
+class PreferredTeacherExclusionAdmin(admin.ModelAdmin):
+    """Preferred teacher exclusion admin"""
+
+    autocomplete_fields = ["course"]
+    list_display = ["course_sis_id", "course_title", "course_active"]
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related("course")
+
+    @admin.display(description="Course active", boolean=True)
+    def course_active(self, obj: models.PreferredTeacherExclusion) -> bool:
+        return obj.course.active
+
+    @admin.display(description="Course ID")
+    def course_sis_id(self, obj: models.PreferredTeacherExclusion) -> str:
+        return obj.course.sis_id
+
+    @admin.display(description="Course Name")
+    def course_title(self, obj: models.PreferredTeacherExclusion) -> str:
+        return obj.course.title
+
+
 @admin.register(models.AdvisorySchool)
 class AdvisorySchoolAdmin(admin.ModelAdmin):
     """Advisory school admin"""

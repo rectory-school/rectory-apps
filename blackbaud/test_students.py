@@ -6,6 +6,7 @@ import pytest
 from blackbaud.models import (
     Class,
     Course,
+    PreferredTeacherExclusion,
     School,
     Student,
     StudentEnrollment,
@@ -183,3 +184,53 @@ def test_teacher_removed_on_date():
     expected = {(student, march_1): {adam, lisa}, (student, april_1): {adam}}
 
     assert actual == expected
+
+
+@pytest.mark.django_db
+def test_excluded_course():
+    school = School.objects.create(sis_id=uuid4().hex, name="School", active=True)
+    student = Student.objects.create(sis_id=uuid4().hex, active=True)
+    day = date(2022, 3, 1)
+    dates = {"begin_date": date(2022, 1, 1), "end_date": date(2022, 6, 1)}
+
+    def enroll(title: str, *teachers: Teacher) -> Course:
+        course = Course.objects.create(sis_id=uuid4().hex, title=title, active=True)
+        section = Class.objects.create(
+            sis_id=uuid4().hex,
+            title=title,
+            course=course,
+            school=school,
+            active=True,
+        )
+        StudentEnrollment.objects.create(
+            sis_id=uuid4().hex,
+            student=student,
+            section=section,
+            active=True,
+            school=school,
+            **dates,
+        )
+        for teacher in teachers:
+            TeacherEnrollment.objects.create(
+                sis_id=uuid4().hex,
+                teacher=teacher,
+                section=section,
+                active=True,
+                school=school,
+                **dates,
+            )
+        return course
+
+    both = Teacher.objects.create(sis_id=uuid4().hex, active=True)
+    excluded_only = Teacher.objects.create(sis_id=uuid4().hex, active=True)
+
+    enroll("Algebra", both)
+    project_read = enroll("Project Read", both, excluded_only)
+
+    assert teachers_for_students([student], {day}) == {
+        (student, day): {both, excluded_only}
+    }
+
+    PreferredTeacherExclusion.objects.create(course=project_read)
+
+    assert teachers_for_students([student], {day}) == {(student, day): {both}}
