@@ -475,19 +475,6 @@ wheels = [
 ]
 
 [[package]]
-name = "django-quick-jobs"
-version = "0.4.0"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "django" },
-    { name = "structlog" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/3a/2c/032f48640ffb5934cd91e721a2a6f6f7cdb9dd7933168a241c51b4f3a316/django-quick-jobs-0.4.0.tar.gz", hash = "sha256:4cb68d9b13cf0de589e0dfed3ca535f5a89277b8a5db5579a25ddeeeb932a70a", size = 17436, upload-time = "2022-10-21T21:09:34.526Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/67/ff/b34d258559af2b4adb69a0dc4a067de0a7f4dc7097f325b57a66495dab79/django_quick_jobs-0.4.0-py3-none-any.whl", hash = "sha256:4115a025621c64749672d2a83537dfd71a4d34d99e83617439a19803122efbbb", size = 18946, upload-time = "2022-10-21T21:09:35.701Z" },
-]
-
-[[package]]
 name = "django-safemigrate"
 version = "6.0"
 source = { registry = "https://pypi.org/simple" }
@@ -661,15 +648,6 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/38/b8/ec4ba3f6cace4091c34e27478b576bb80f2f06fab80fd42c0ecc785b308f/gunicorn-26.1.0.tar.gz", hash = "sha256:1413d777bf99d31ebeb08acd354b01f1ecc44db0aa7b811ae7b86c669232e4f7", size = 755923, upload-time = "2026-08-18T11:49:39.438Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/19/dc/7a55fc605543fd5cb11c003fbbb21a1911d5e88a582cce6c5e063bf5c176/gunicorn-26.1.0-py3-none-any.whl", hash = "sha256:9f45bcddec5e9dc7a25a3bdccb0c6832f11fd5d4739b1ee36c8d2fec25f1dc86", size = 216237, upload-time = "2026-08-18T11:49:38.001Z" },
-]
-
-[[package]]
-name = "humanize"
-version = "4.16.0"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/0a/ea/13a1ef3c12d12662905801495283530251918b70d62d368f1d2e0272c70d/humanize-4.16.0.tar.gz", hash = "sha256:7dc2244a2f84a4bfb1d36c37bac80cd78e35cdc5c119206d87b018e1445f3a3f", size = 89515, upload-time = "2026-06-30T16:17:29.859Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/b0/aa/0b7365d30fed43e7a3449aba1fe20a0a7174d9cf13e282af4e69ac825441/humanize-4.16.0-py3-none-any.whl", hash = "sha256:353eb2f34c09d098b2880eee8bef21832eae6d174f48c5762fff7e5fcb74d01d", size = 137209, upload-time = "2026-06-30T16:17:28.36Z" },
 ]
 
 [[package]]
@@ -1224,7 +1202,6 @@ dependencies = [
     { name = "django-hijack" },
     { name = "django-lb-health-check" },
     { name = "django-node-assets" },
-    { name = "django-quick-jobs" },
     { name = "django-safemigrate" },
     { name = "django-simple-history" },
     { name = "django-solo" },
@@ -1232,7 +1209,6 @@ dependencies = [
     { name = "frozendict" },
     { name = "google-auth" },
     { name = "gunicorn" },
-    { name = "humanize" },
     { name = "premailer" },
     { name = "psycopg" },
     { name = "pydantic" },
@@ -1267,7 +1243,6 @@ requires-dist = [
     { name = "django-hijack", specifier = "~=3.7.8" },
     { name = "django-lb-health-check", specifier = ">=1.0,<2.0" },
     { name = "django-node-assets", specifier = ">=0.9.16,<1.0.0" },
-    { name = "django-quick-jobs", specifier = ">=0.4.0" },
     { name = "django-safemigrate", specifier = "~=6.0" },
     { name = "django-simple-history", specifier = "~=3.13.0" },
     { name = "django-solo", specifier = "~=2.5.1" },
@@ -1275,7 +1250,6 @@ requires-dist = [
     { name = "frozendict", specifier = "~=2.4.7" },
     { name = "google-auth", specifier = "~=2.56.3" },
     { name = "gunicorn", specifier = "~=26.1.0" },
-    { name = "humanize", specifier = "~=4.16.0" },
     { name = "premailer", specifier = ">=3.10.0,<4.0.0" },
     { name = "psycopg", specifier = ">=3.3.4" },
     { name = "pydantic", specifier = "~=2.13.4" },

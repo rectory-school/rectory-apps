@@ -64,8 +64,6 @@ BLACKBAUD_API_BASE = env("BLACKBAUD_API_BASE", default=None)
 BLACKBAUD_OAUTH_KEY = env("BLACKBAUD_OAUTH_KEY", default=None)
 BLACKBAUD_OAUTH_SECRET = env("BLACKBAUD_OAUTH_SECRET", default=None)
 
-SIS_SYNC_INTERVAL = env.int("SIS_SYNC_INTERVAL", default=3600)
-
 STORAGES = {
     "default": {
         "BACKEND": env(
@@ -127,7 +125,6 @@ INSTALLED_APPS = [
     "bootstrap4",
     "django_bootstrap_breadcrumbs",
     "solo",
-    "job_runner",
     "simple_history",
     "hijack",
     "hijack.contrib.admin",

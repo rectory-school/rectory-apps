@@ -15,12 +15,12 @@
             "django": true
         },
         {
-            "name": "Run jobs",
+            "name": "Send mail tick",
             "type": "python",
             "request": "launch",
             "program": "${workspaceFolder}/manage.py",
             "args": [
-                "run_jobs"
+                "send_mail_tick"
             ]
         },
         {

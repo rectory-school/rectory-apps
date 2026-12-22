@@ -13,7 +13,7 @@ from django.utils import timezone
 
 import blackbaud.models
 from accounts.models import User
-from enrichment import emails, jobs
+from enrichment import emails
 from enrichment.models import EmailConfig, LocationOverride, Option, Signup, Slot
 from enrichment.slots import GridGenerator
 from stored_mail.models import OutgoingMessage
@@ -187,7 +187,7 @@ def test_failed_email_job_leaves_no_messages(data, monkeypatch):
         raise KeyError("failure on a later message")
 
     monkeypatch.setattr(emails, "facilitator_signups", fail_after_first)
-    jobs.tick_emails(SimpleNamespace(is_stopping=False))
+    assert not emails.create_due_messages()
 
     assert not OutgoingMessage.objects.exists()
     data.cfg.refresh_from_db()

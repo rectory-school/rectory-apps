@@ -5,6 +5,7 @@ from typing import Any, NamedTuple
 import premailer
 import structlog
 from django.conf import settings
+from django.db import transaction
 from django.template.loader import TemplateDoesNotExist, render_to_string
 from django.utils import timezone
 
@@ -411,6 +412,39 @@ def execute_job(cfg: EmailConfig, date: date):
 
     cfg.last_sent = timezone.now()
     cfg.save()
+
+
+def create_due_messages() -> bool:
+    """Queue the messages for every email config that is due.
+
+    A config that fails is logged and doesn't stop the others. Returns False if
+    any failed.
+    """
+
+    now = timezone.now()
+    succeeded = True
+
+    with transaction.atomic():
+        for job in EmailConfig.objects.select_for_update().filter(enabled=True):
+            next_run = job.next_run
+            if not next_run:
+                continue
+
+            if next_run <= now:
+                log.info("Preparing enrichment outgoing emails", job=job)
+
+                # The exception has to leave the atomic block for the messages
+                # created before the failure to be rolled back. Otherwise they
+                # would be sent, and then created again on the next run.
+                try:
+                    with transaction.atomic():
+                        execute_job(job, next_run.date())
+                    log.info("Finished creating outgoing emails", job=job)
+                except Exception as exc:
+                    log.exception("Error when running job", exc=exc)
+                    succeeded = False
+
+    return succeeded
 
 
 def comma_format_list(elems: list[str]) -> str:

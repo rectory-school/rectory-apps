@@ -4,7 +4,6 @@ import time
 import urllib.parse
 from base64 import b64encode
 from collections.abc import Callable, Iterable
-from datetime import datetime
 
 import django.contrib.auth.models
 import requests
@@ -21,13 +20,6 @@ log: BoundLogger = get_logger(__name__)
 
 
 UserModel = get_user_model()
-
-
-class SyncNotReady(Exception):
-    """The sync isn't ready to be run yet"""
-
-    def __init__(self, next_run: datetime):
-        self.next_run = next_run
 
 
 class SyncNotEnabled(Exception):
@@ -136,22 +128,17 @@ class API:
         return out
 
 
-def auto_sync(force=False):
+def auto_sync():
     # This just ensures the singleton exists
     models.SyncConfig.get_solo()
 
     with transaction.atomic():
         config: models.SyncConfig = models.SyncConfig.objects.select_for_update().get()
 
-        if not force:
-            if not config.sync_enabled:
-                raise SyncNotEnabled()
-
-            if not config.ready_for_sync:
-                raise SyncNotReady(config.next_sync)
+        if not config.sync_enabled:
+            raise SyncNotEnabled()
 
         config.last_sync_attempt = timezone.now()
-        config.sync_asap = False
         config.save()
 
         with transaction.atomic():

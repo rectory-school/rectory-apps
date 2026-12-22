@@ -1,13 +1,10 @@
-"""Periodic jobs for sending email"""
+"""Sending of queued email"""
 
 from datetime import timedelta
 
-from django.conf import settings
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
-from job_runner.environment import RunEnv
-from job_runner.registration import register_job
 from structlog import get_logger
 from structlog.stdlib import BoundLogger
 
@@ -16,9 +13,15 @@ from . import models
 log: BoundLogger = get_logger(__name__)
 
 
-@register_job(15, enabled=settings.STORED_MAIL_SEND_ENABLED)
-def send_emails(env: RunEnv):
-    """Send all emails that have been scheduled"""
+def send_queued():
+    """Send every email that is ready to go"""
+
+    while _send_next():
+        pass
+
+
+def _send_next() -> bool:
+    """Try to send one email, returning False if there were none to try"""
 
     with transaction.atomic():
         # Wait at least an hour between attempts
@@ -39,9 +42,7 @@ def send_emails(env: RunEnv):
         )
 
         if not to_send:
-            # Once we don't have an email to send, return without
-            # requesting an immediate rerun
-            return
+            return False
 
         try:
             log.info("Sending message", message_id=to_send.pk)
@@ -59,5 +60,4 @@ def send_emails(env: RunEnv):
 
         to_send.save()
 
-    # Keep running the job until we don't have any emails to send
-    env.request_rerun()
+    return True

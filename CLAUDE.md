@@ -23,7 +23,7 @@ yarn install --frozen-lockfile   # needed for collectstatic, and so for tests us
 uv run python manage.py migrate  # SQLite (db.sqlite3) unless DATABASE_URL is set
 uv run python manage.py createsuperuser
 DEBUG=true uv run python manage.py runserver
-uv run python manage.py run_jobs # background jobs: SIS sync, enrichment emails, mail sending
+uv run python manage.py send_mail_tick # create due enrichment emails and send queued mail
 ```
 
 These are the PR checks, along with a Docker image build:
@@ -67,7 +67,7 @@ A `Signup` can become invalid after the fact, when its option is later made unav
 
 ### Jobs and email
 
-Each app's `jobs.py` registers periodic jobs with `django-quick-jobs` (`@register_job`, run by `run_jobs`). Enrichment's job turns a due `EmailConfig` into `OutgoingMessage` rows, and `stored_mail` sends them one at a time, retrying after an hour and giving up after `discard_after`. Feature code should queue mail this way rather than send it directly (login links are the exception).
+Periodic work is management commands run by DigitalOcean scheduled jobs (`.do/app.yaml`). `sis_sync` runs hourly. `send_mail_tick` runs every 15 minutes: it turns each due `EmailConfig` into `OutgoingMessage` rows, then `stored_mail` sends them one at a time, retrying after an hour and giving up after `discard_after`. Feature code should queue mail this way rather than send it directly (login links are the exception).
 
 ### Permissions and admin
 
