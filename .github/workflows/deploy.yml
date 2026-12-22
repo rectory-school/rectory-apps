@@ -23,6 +23,7 @@ jobs:
       contents: write # to publish the release
       packages: write
     env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
       SECRET_KEY: ${{ secrets.SECRET_KEY }}
       MAILGUN_API_KEY: ${{ secrets.MAILGUN_API_KEY }}
       BLACKBAUD_OAUTH_SECRET: ${{ secrets.BLACKBAUD_OAUTH_SECRET }}

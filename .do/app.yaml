@@ -8,14 +8,6 @@ alerts:
 - rule: DEPLOYMENT_FAILED
 - rule: DEPLOYMENT_LIVE
 - rule: JOB_INVOCATION_FAILED
-databases:
-- cluster_name: app-9e0a325f-adc9-4568-a98f-caa9d82e9aac
-  db_name: db
-  db_user: db
-  engine: PG
-  name: db
-  production: true
-  version: '16'
 domains:
 - domain: apps.rectoryschool.org
   type: PRIMARY
@@ -27,7 +19,8 @@ envs:
   value: '${SECRET_KEY}'
 - key: DATABASE_URL
   scope: RUN_AND_BUILD_TIME
-  value: ${db.DATABASE_URL}
+  type: SECRET
+  value: '${DATABASE_URL}'
 - key: HOSTED_ENVIRONMENT
   scope: RUN_AND_BUILD_TIME
   value: 'TRUE'
@@ -90,11 +83,7 @@ jobs:
     registry: rectory-school
     repository: rectory-apps
     digest: ${IMAGE_DIGEST}
-- envs:
-  - key: DATABASE_URL
-    scope: RUN_TIME
-    value: ${db.DATABASE_URL}
-  instance_count: 1
+- instance_count: 1
   instance_size_slug: apps-s-1vcpu-0.5gb
   kind: PRE_DEPLOY
   name: safe-migrate
@@ -104,15 +93,11 @@ jobs:
     registry: rectory-school
     repository: rectory-apps
     digest: ${IMAGE_DIGEST}
-- envs:
-  - key: DATABASE_URL
-    scope: RUN_TIME
-    value: ${db.DATABASE_URL}
-  instance_count: 1
+- instance_count: 1
   instance_size_slug: apps-s-1vcpu-0.5gb
   kind: SCHEDULED
   schedule:
-    cron: '50 * * * *'
+    cron: '0 7 * * *'
     time_zone: America/New_York
   name: sis-sync
   run_command: python manage.py sis_sync
@@ -121,11 +106,7 @@ jobs:
     registry: rectory-school
     repository: rectory-apps
     digest: ${IMAGE_DIGEST}
-- envs:
-  - key: DATABASE_URL
-    scope: RUN_TIME
-    value: ${db.DATABASE_URL}
-  instance_count: 1
+- instance_count: 1
   instance_size_slug: apps-s-1vcpu-0.5gb
   kind: SCHEDULED
   schedule:

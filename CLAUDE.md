@@ -67,7 +67,7 @@ A `Signup` can become invalid after the fact, when its option is later made unav
 
 ### Jobs and email
 
-Periodic work is management commands run by DigitalOcean scheduled jobs (`.do/app.yaml`). `sis_sync` runs hourly. `send_mail_tick` runs every 15 minutes: it turns each due `EmailConfig` into `OutgoingMessage` rows, then `stored_mail` sends them one at a time, retrying after an hour and giving up after `discard_after`. Feature code should queue mail this way rather than send it directly (login links are the exception).
+Periodic work is management commands run by DigitalOcean scheduled jobs (`.do/app.yaml`). `sis_sync` runs daily at 7:00 Eastern, an hour before the Monday rush of enrichment assignments. `send_mail_tick` runs every 15 minutes: it turns each due `EmailConfig` into `OutgoingMessage` rows, then `stored_mail` sends them one at a time, retrying after an hour and giving up after `discard_after`. Feature code should queue mail this way rather than send it directly (login links are the exception).
 
 ### Permissions and admin
 
