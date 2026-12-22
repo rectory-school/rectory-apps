@@ -1,11 +1,8 @@
 """Core template tags"""
 
-from collections.abc import Sequence
-
 from django import template
 from django.urls import NoReverseMatch, reverse
-from django.utils.safestring import mark_safe
-from htmlBuilder import attributes, tags
+from django.utils.html import format_html
 
 from accounts.admin_staff_monkeypatch import patched_has_permission
 
@@ -29,12 +26,12 @@ def auth_button(context):
         release_url = reverse("hijack:release")
         title = f"Release {current_user}"
         href = release_url + "?next=" + current_path
-        hover = f"ID: {current_user.pk}&#013;Email: {current_user.email}"
+        hover = f"ID: {current_user.pk}\nEmail: {current_user.email}"
         return _nav_item(title, href, link_classes=["link-form-post"], hover=hover)
 
     title = f"Log off {current_user}"
     href = reverse("accounts:logout") + "?next=" + current_path
-    hover = f"ID: {current_user.pk}&#013;Email: {current_user.email}"
+    hover = f"ID: {current_user.pk}\nEmail: {current_user.email}"
     return _nav_item(title, href, link_classes=["g_id_signout"], hover=hover)
 
 
@@ -76,31 +73,19 @@ def _nav_item(
 ) -> str:
     """String for an available nav item"""
 
-    li_class = _get_defaulted_classes(li_classes, "nav-item")
-    a_class = _get_defaulted_classes(link_classes, "nav-link")
+    li_class = _get_class(li_classes, "nav-item")
+    a_class = _get_class(link_classes, "nav-link")
+    title_attr = format_html(' title="{}"', hover) if hover else ""
 
-    li_attrs = [li_class]
-    if hover:
-        li_attrs.append(attributes.Title(hover))
-
-    a_attrs = [a_class, attributes.Href(url)]
-
-    li = tags.Li(li_attrs, tags.A(a_attrs, title))
-    return mark_safe(li.render())
-
-
-def _defaulted_list(extra_attrs: ClassList, *base_attrs: str) -> Sequence[str]:
-    if not extra_attrs:
-        return base_attrs
-
-    return base_attrs + tuple(extra_attrs)
+    return format_html(
+        '<li class="{}"{}><a class="{}" href="{}">{}</a></li>',
+        li_class,
+        title_attr,
+        a_class,
+        url,
+        title,
+    )
 
 
-def _get_class(classes: Sequence[str]) -> attributes.Class:
-    return attributes.Class(" ".join(classes))
-
-
-def _get_defaulted_classes(
-    extra_attrs: ClassList, *base_attrs: str
-) -> attributes.Class:
-    return _get_class(_defaulted_list(extra_attrs, *base_attrs))
+def _get_class(extra_classes: ClassList, *base_classes: str) -> str:
+    return " ".join([*base_classes, *(extra_classes or [])])

@@ -664,15 +664,6 @@ wheels = [
 ]
 
 [[package]]
-name = "htmlbuilder"
-version = "1.0.0"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/45/a1/da87d642b31831fb6731cbec6c5dceb3f770dd0b147beefbb1426eb8f0c6/htmlBuilder-1.0.0.tar.gz", hash = "sha256:4eae01d8acc77213328659b6be32e357f47ae10939959fcdcce8afb9393de564", size = 15967, upload-time = "2021-03-02T06:13:47Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/10/73/eb44d24c8554c7093f5b4cacd7a258c8012601727f053ea88e131888febf/htmlBuilder-1.0.0-py2.py3-none-any.whl", hash = "sha256:d023c1be4e1f8b0df31a3414ab27be2d44defc1ff96c242962c1d67e38091701", size = 14926, upload-time = "2021-03-02T06:13:45.709Z" },
-]
-
-[[package]]
 name = "humanize"
 version = "4.16.0"
 source = { registry = "https://pypi.org/simple" }
@@ -1241,7 +1232,6 @@ dependencies = [
     { name = "frozendict" },
     { name = "google-auth" },
     { name = "gunicorn" },
-    { name = "htmlbuilder" },
     { name = "humanize" },
     { name = "premailer" },
     { name = "psycopg" },
@@ -1285,7 +1275,6 @@ requires-dist = [
     { name = "frozendict", specifier = "~=2.4.7" },
     { name = "google-auth", specifier = "~=2.56.3" },
     { name = "gunicorn", specifier = "~=26.1.0" },
-    { name = "htmlbuilder", specifier = ">=1.0.0,<2.0.0" },
     { name = "humanize", specifier = "~=4.16.0" },
     { name = "premailer", specifier = ">=3.10.0,<4.0.0" },
     { name = "psycopg", specifier = ">=3.3.4" },
