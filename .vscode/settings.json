@@ -11,7 +11,6 @@
         "addrs",
         "adminsortable",
         "ANYMAIL",
-        "asgi",
         "autopep",
         "Blackbaud",
         "Callsite",
@@ -51,7 +50,6 @@
         "token",
         "ttfonts",
         "uritemplate",
-        "uvicorn",
         "whitenoise"
     ],
     "python.testing.unittestEnabled": false,
