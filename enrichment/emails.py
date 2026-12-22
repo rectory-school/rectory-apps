@@ -404,45 +404,45 @@ def get_outgoing_messages(cfg: EmailConfig, date: date) -> Iterable[OutgoingEmai
     yield from func(cfg, slots)
 
 
-def execute_job(cfg: EmailConfig, date: date):
-    outgoing = get_outgoing_messages(cfg, date)
+def execute_job(cfg: EmailConfig, date: date) -> int:
+    """Queue the messages for one config, returning how many there were.
 
-    for msg in outgoing:
-        msg.create_outgoing_message()
+    Nothing is queued if any message fails, so a later run can't send the
+    earlier ones twice.
+    """
 
-    cfg.last_sent = timezone.now()
-    cfg.save()
+    count = 0
+
+    with transaction.atomic():
+        for msg in get_outgoing_messages(cfg, date):
+            msg.create_outgoing_message()
+            count += 1
+
+        cfg.last_sent = timezone.now()
+        cfg.save()
+
+    return count
 
 
-def create_due_messages() -> bool:
-    """Queue the messages for every email config that is due.
+def create_scheduled_messages(schedule: str) -> bool:
+    """Queue the messages for every enabled email config on a schedule.
 
     A config that fails is logged and doesn't stop the others. Returns False if
     any failed.
     """
 
-    now = timezone.now()
+    today = timezone.localdate()
     succeeded = True
 
-    with transaction.atomic():
-        for job in EmailConfig.objects.select_for_update().filter(enabled=True):
-            next_run = job.next_run
-            if not next_run:
-                continue
+    for job in EmailConfig.objects.filter(enabled=True, schedule=schedule):
+        log.info("Preparing enrichment outgoing emails", job=job)
 
-            if next_run <= now:
-                log.info("Preparing enrichment outgoing emails", job=job)
-
-                # The exception has to leave the atomic block for the messages
-                # created before the failure to be rolled back. Otherwise they
-                # would be sent, and then created again on the next run.
-                try:
-                    with transaction.atomic():
-                        execute_job(job, next_run.date())
-                    log.info("Finished creating outgoing emails", job=job)
-                except Exception as exc:
-                    log.exception("Error when running job", exc=exc)
-                    succeeded = False
+        try:
+            execute_job(job, today)
+            log.info("Finished creating outgoing emails", job=job)
+        except Exception as exc:
+            log.exception("Error when running job", exc=exc)
+            succeeded = False
 
     return succeeded
 

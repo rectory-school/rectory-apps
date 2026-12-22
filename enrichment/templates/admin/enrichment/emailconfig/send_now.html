@@ -1,0 +1,17 @@
+{% extends "admin/base_site.html" %}
+
+{% block content %}
+<p>This emails the real recipients of the following, immediately:</p>
+<ul>
+  {% for config in configs %}<li>{{ config }}</li>{% endfor %}
+</ul>
+<form method="post">
+  {% csrf_token %}
+  {% for pk in selected %}<input type="hidden" name="{{ action_checkbox_name }}" value="{{ pk }}">{% endfor %}
+  <input type="hidden" name="select_across" value="{{ select_across }}">
+  <input type="hidden" name="action" value="send_now">
+  <input type="hidden" name="confirm" value="yes">
+  <input type="submit" value="Send now">
+  <a href="">Cancel</a>
+</form>
+{% endblock %}

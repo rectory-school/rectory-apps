@@ -1,7 +1,7 @@
 """Tests for signups, including those for options that are not available"""
 
 import json
-from datetime import time, timedelta
+from datetime import timedelta
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -84,15 +84,8 @@ def data() -> SimpleNamespace:
             report="facilitator_signups",
             from_name="Enrichment",
             from_address="server@example.org",
-            time=time(1),
             end=14,
-            monday=True,
-            tuesday=True,
-            wednesday=True,
-            thursday=True,
-            friday=True,
-            saturday=True,
-            sunday=True,
+            schedule="mon_10am",
         ),
     )
 
@@ -173,8 +166,6 @@ def test_assign_rejects_option_exclusive_to_another_slot(data, client, superuser
 
 
 def test_failed_email_job_leaves_no_messages(data, monkeypatch):
-    EmailConfig.objects.update(created_at=timezone.now() - timedelta(days=3))
-
     def fail_after_first(cfg, slots):
         yield emails.OutgoingEmail(
             cfg=cfg,
@@ -187,7 +178,7 @@ def test_failed_email_job_leaves_no_messages(data, monkeypatch):
         raise KeyError("failure on a later message")
 
     monkeypatch.setattr(emails, "facilitator_signups", fail_after_first)
-    assert not emails.create_due_messages()
+    assert not emails.create_scheduled_messages("mon_10am")
 
     assert not OutgoingMessage.objects.exists()
     data.cfg.refresh_from_db()

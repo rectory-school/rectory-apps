@@ -4,20 +4,27 @@ from datetime import date, datetime, time, timedelta
 from urllib.parse import urlencode
 
 from django import forms
+from django.conf import settings
 from django.contrib import admin, messages
 from django.contrib.admin.widgets import AdminSplitDateTime
 from django.db.models import Count, Q
 from django.template.defaultfilters import pluralize
+from django.template.response import TemplateResponse
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.html import format_html, format_html_join
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext_lazy as _
+from structlog import get_logger
 
 from enrichment import models
+from enrichment.emails import execute_job
 from enrichment.slots import get_upcoming_invalid_signups
 from enrichment.views import get_monday
+from stored_mail.sending import send_queued_in_background
+
+log = get_logger(__name__)
 
 
 class DateFilter(admin.SimpleListFilter):
@@ -292,7 +299,9 @@ class EmailConfigAdmin(admin.ModelAdmin):
 
     inlines = [RelatedAddressInline]
 
-    readonly_fields = ("last_sent", "next_run")
+    list_display = ["report", "schedule", "enabled", "last_sent"]
+    readonly_fields = ("last_sent",)
+    actions = ["send_now"]
 
     fieldsets = (
         (
@@ -302,9 +311,9 @@ class EmailConfigAdmin(admin.ModelAdmin):
                     "report",
                     "start",
                     "end",
+                    "schedule",
                     "enabled",
                     "last_sent",
-                    "next_run",
                 )
             },
         ),
@@ -317,29 +326,41 @@ class EmailConfigAdmin(admin.ModelAdmin):
                 ),
             },
         ),
-        (
-            "Scheduling",
-            {
-                "fields": (
-                    "timezone",
-                    "time",
-                    "monday",
-                    "tuesday",
-                    "wednesday",
-                    "thursday",
-                    "friday",
-                    "saturday",
-                    "sunday",
-                ),
-            },
-        ),
     )
 
-    @admin.display(description="Next send")
-    def next_run(self, obj: models.EmailConfig):
-        val = obj.next_run
+    @admin.action(description=_("Send now"), permissions=["change"])
+    def send_now(self, request, queryset):
+        # These can go to every student, so ask first
+        if "confirm" not in request.POST:
+            return TemplateResponse(
+                request,
+                "admin/enrichment/emailconfig/send_now.html",
+                {
+                    **self.admin_site.each_context(request),
+                    "title": _("Send now"),
+                    "opts": self.model._meta,
+                    "configs": queryset,
+                    "selected": request.POST.getlist(
+                        admin.helpers.ACTION_CHECKBOX_NAME
+                    ),
+                    "select_across": request.POST.get("select_across", "0"),
+                    "action_checkbox_name": admin.helpers.ACTION_CHECKBOX_NAME,
+                },
+            )
 
-        if not val:
-            return None
+        count = 0
 
-        return val
+        for config in queryset:
+            try:
+                count += execute_job(config, timezone.localdate())
+            except Exception as exc:
+                log.exception("Error when sending now", exc=exc)
+                self.message_user(request, f"Unable to create {config}", messages.ERROR)
+
+        message = f"{count} email{pluralize(count)} queued"
+
+        if count and settings.STORED_MAIL_SEND_ENABLED:
+            send_queued_in_background()
+            message += " and now sending"
+
+        self.message_user(request, message, messages.SUCCESS)

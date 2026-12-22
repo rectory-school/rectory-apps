@@ -51,6 +51,7 @@ dev = [
     "pytest-django>=4.11.1",
     "rope>=1.14.0",
     "types-requests>=2.32.4.20250809",
+    "pyyaml>=6.0.3",
 ]
 
 [tool.ruff]

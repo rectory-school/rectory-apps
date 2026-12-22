@@ -21,8 +21,9 @@ All of these run the same image:
 | Component | Type | Command |
 | --- | --- | --- |
 | `web` | Service | The Dockerfile's default (gunicorn) |
-| `sis-sync` | Scheduled job, hourly | `python manage.py sis_sync` |
-| `send-mail-tick` | Scheduled job, every 15 minutes | `python manage.py send_mail_tick` |
+| `sis-sync` | Scheduled job, daily at 7:00 Eastern | `python manage.py sis_sync` |
+| `reports-*` | Scheduled jobs, one for each email schedule | `python manage.py send_reports <schedule>` |
+| `send-queued-mail` | Scheduled job, 7:00 and 12:00 Eastern | `python manage.py send_queued_mail` |
 | `safe-migrate` | Pre-deploy job | `python manage.py safemigrate` |
 | `migrate` | Post-deploy job | `python manage.py migrate` |
 

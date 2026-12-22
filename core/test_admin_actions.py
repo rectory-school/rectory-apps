@@ -6,13 +6,14 @@ from django.contrib.auth.models import Permission
 from django.test import RequestFactory
 
 from accounts.models import User
-from enrichment.models import Option, Slot
+from enrichment.models import EmailConfig, Option, Slot
 
 ACTIONS = [
     (User, "clear_password"),
     (Slot, "reset_edit_time"),
     (Option, "disable_today"),
     (Option, "remove_end_date"),
+    (EmailConfig, "send_now"),
 ]
 
 

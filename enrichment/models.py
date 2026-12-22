@@ -1,13 +1,11 @@
-from collections.abc import Iterator, Sequence
-from datetime import datetime, timedelta
-from zoneinfo import ZoneInfo
+from collections.abc import Sequence
 
 from django.db import models
 from django.utils import timezone
-from django.utils.translation import gettext_lazy as _
 from simple_history.models import HistoricalRecords
 
 from blackbaud.models import Student, Teacher
+from enrichment.schedules import SCHEDULE_CHOICES
 
 WEEKDAY_CHOICES = (
     (0, "Monday"),
@@ -26,24 +24,6 @@ EMAIL_REPORT_CHOICES = (
     ("advisee_signups", "Advisee locations to advisees"),
     ("facilitator_signups", "Advisee locations to facilitators"),
     ("all_signups", "Full signup report"),
-)
-
-# Originally this used get_available_timezones, but that caused an issue in
-# CI/CD checking for hanging migrations, since get_available_timezones() was
-# returning different values in GitHub actions
-TIMEZONE_CHOICES = tuple(
-    (s, s)
-    for s in (
-        "America/New_York",
-        "America/Chicago",
-        "America/Denver",
-        "America/Phoenix",
-        "America/Los_Angeles",
-        "America/Anchorage",
-        "America/Adak",
-        "Pacific/Honolulu",
-        "UTC",
-    )
 )
 
 RELATED_ADDRESS_CHOICES = (
@@ -235,102 +215,18 @@ class EmailConfig(models.Model):
         default=0,
     )
 
-    timezone = models.CharField(
-        choices=TIMEZONE_CHOICES,
-        max_length=_choice_length(TIMEZONE_CHOICES),
-        default=timezone.get_current_timezone_name,
+    # The default is in the database so that the previous release, which doesn't
+    # know this column, can still add rows while this one deploys
+    schedule = models.CharField(
+        choices=SCHEDULE_CHOICES,
+        max_length=_choice_length(SCHEDULE_CHOICES),
+        db_default="",
     )
-
-    time = models.TimeField()
-    monday = models.BooleanField()
-    tuesday = models.BooleanField()
-    wednesday = models.BooleanField()
-    thursday = models.BooleanField()
-    friday = models.BooleanField()
-    saturday = models.BooleanField()
-    sunday = models.BooleanField()
 
     history = HistoricalRecords()
 
     def __str__(self):
-        return f"{self.get_report_display()}: {', '.join(self.weekday_labels)} at {self.time}"
-
-    @property
-    def weekday_flags(self) -> tuple[bool, bool, bool, bool, bool, bool, bool]:
-        """True/false flags for each day of the week, starting with Monday"""
-
-        return (
-            self.monday,
-            self.tuesday,
-            self.wednesday,
-            self.thursday,
-            self.friday,
-            self.saturday,
-            self.sunday,
-        )
-
-    @property
-    def weekday_labels(self) -> list[str]:
-        labels = [
-            _("Monday"),
-            _("Tuesday"),
-            _("Wednesday"),
-            _("Thursday"),
-            _("Friday"),
-            _("Saturday"),
-            _("Sunday"),
-        ]
-
-        return [str(label) for i, label in enumerate(labels) if self.weekday_flags[i]]
-
-    @property
-    def weekday_ints(self) -> set[int]:
-        """Set if weekday integers with Monday being 0"""
-
-        return {i for i in range(7) if self.weekday_flags[i]}
-
-    @property
-    def upcoming_send_times(self) -> Iterator[datetime]:
-        if self.weekday_flags == (False, False, False, False, False, False, False):
-            return
-
-        tzinfo = ZoneInfo(self.timezone)
-
-        effective_last_sent: datetime = self.created_at
-        if self.last_sent:
-            effective_last_sent = self.last_sent
-
-        if not effective_last_sent:
-            return
-
-        dt = datetime(
-            effective_last_sent.year,
-            effective_last_sent.month,
-            effective_last_sent.day,
-            self.time.hour,
-            self.time.minute,
-            self.time.second,
-            tzinfo=tzinfo,
-        )
-
-        while True:
-            dt += timedelta(days=1)
-
-            if dt < effective_last_sent:
-                continue
-
-            if dt.weekday() in self.weekday_ints:
-                yield dt
-
-    @property
-    def next_run(self) -> datetime | None:
-        if not self.enabled:
-            return None
-
-        try:
-            return next(self.upcoming_send_times)
-        except StopIteration:
-            return None
+        return f"{self.get_report_display()}: {self.get_schedule_display()}"
 
 
 class RelatedAddress(models.Model):

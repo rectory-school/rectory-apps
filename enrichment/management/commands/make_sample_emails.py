@@ -1,6 +1,6 @@
 """Tests for the email system"""
 
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, timedelta
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
@@ -183,14 +183,6 @@ def _make_samples():
         cfg.report = report_name
         cfg.start = 0
         cfg.end = 0
-        cfg.time = time(11, 0, 0)
-        cfg.monday = True
-        cfg.tuesday = True
-        cfg.wednesday = True
-        cfg.thursday = True
-        cfg.friday = True
-        cfg.saturday = True
-        cfg.sunday = True
 
         cfg.from_name = "Rectory Enrichment System"
         cfg.from_address = "server@apps.rectoryschool.org"
