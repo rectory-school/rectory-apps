@@ -210,9 +210,9 @@ def _reconcile_teacher_group(
     teachers: set[models.Teacher],
     group: django.contrib.auth.models.Group,
 ):
-    """Fix up the teacher group"""
+    """Make the group's members exactly the active teachers"""
 
-    sis_teachers_by_email = {obj.email: obj for obj in teachers}
+    sis_teachers_by_email = {obj.email: obj for obj in teachers if obj.active}
     users_by_email: dict[str, UserModel] = {
         obj.email: obj
         for obj in UserModel.objects.filter(email__in=sis_teachers_by_email.keys())
