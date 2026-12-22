@@ -48,7 +48,6 @@ def remove_permission(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ("enrichment", "0005_editconfig"),
     ]

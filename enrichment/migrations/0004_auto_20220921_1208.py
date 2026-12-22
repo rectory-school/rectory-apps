@@ -54,7 +54,6 @@ def delete_enrichment_managers(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ("enrichment", "0003_auto_20220921_1014"),
     ]
