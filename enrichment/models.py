@@ -1,11 +1,13 @@
-from collections.abc import Sequence
+import re
 
+from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
 from django.db import models
 from django.utils import timezone
 from simple_history.models import HistoricalRecords
+from solo.models import SingletonModel
 
 from blackbaud.models import Student, Teacher
-from enrichment.schedules import SCHEDULE_CHOICES
 
 WEEKDAY_CHOICES = (
     (0, "Monday"),
@@ -16,26 +18,6 @@ WEEKDAY_CHOICES = (
     (5, "Saturday"),
     (6, "Sunday"),
 )
-
-EMAIL_REPORT_CHOICES = (
-    ("unassigned_advisor", "Unassigned advisees to advisors"),
-    ("unassigned_admin", "Unassigned advisees to admins"),
-    ("advisor_signups", "Advisee locations to advisors"),
-    ("advisee_signups", "Advisee locations to advisees"),
-    ("facilitator_signups", "Advisee locations to facilitators"),
-    ("all_signups", "Full signup report"),
-)
-
-RELATED_ADDRESS_CHOICES = (
-    ("to", "To"),
-    ("cc", "Cc"),
-    ("bcc", "Bcc"),
-    ("reply-to", "Reply To"),
-)
-
-
-def _choice_length(opts: Sequence[tuple[str, str]]):
-    return max(len(p[0]) for p in opts)
 
 
 class Slot(models.Model):
@@ -179,70 +161,94 @@ class EditConfig(models.Model):
         return self.get_weekday_display()
 
 
-class EmailConfig(models.Model):
-    """General configs for email"""
+def parse_addresses(value: str) -> list[tuple[str, str]]:
+    """Name and address pairs from lines of "Name <address>" or a bare address"""
 
-    from_name = models.CharField(
-        max_length=256,
-        help_text="The name this email should be sent from",
+    out = []
+
+    for line in value.splitlines():
+        if not (line := line.strip()):
+            continue
+
+        match = re.fullmatch(r"(.*?)\s*<([^<>]*)>", line)
+        name, address = match.groups() if match else ("", line)
+        out.append((name, address.strip()))
+
+    return out
+
+
+def validate_addresses(value: str):
+    for _, address in parse_addresses(value):
+        try:
+            validate_email(address)
+        except ValidationError:
+            raise ValidationError(f"{address!r} is not an email address") from None
+
+
+def _address_field(label: str) -> models.TextField:
+    return models.TextField(
+        label,
+        blank=True,
+        validators=[validate_addresses],
+        help_text='One per line, as "Name <address>" or just the address',
     )
 
-    from_address = models.EmailField(
-        help_text="The address this email should be sent from",
+
+class ReportSettings(SingletonModel):
+    """What can be changed about a report email without changing code"""
+
+    enabled = models.BooleanField(
+        "Send on schedule",
+        default=False,
+        help_text='"Send now" works whether or not this is checked',
     )
+    from_name = models.CharField(max_length=256, default="Rectory Enrichment")
+    from_address = models.EmailField(default="server@apps.rectoryschool.org")
 
-    created_at = models.DateTimeField(auto_now_add=True)
+    to_addresses = _address_field("Additional To")
+    cc_addresses = _address_field("Additional Cc")
+    bcc_addresses = _address_field("Additional Bcc")
+    reply_to_addresses = _address_field("Additional Reply-To")
 
-    last_sent = models.DateTimeField(
-        help_text="The time this email was last sent",
-        null=True,
-    )
+    history = HistoricalRecords(inherit=True)
 
-    report = models.CharField(
-        choices=EMAIL_REPORT_CHOICES,
-        max_length=_choice_length(EMAIL_REPORT_CHOICES),
-    )
-
-    enabled = models.BooleanField(default=True)
-
-    start = models.PositiveSmallIntegerField(
-        help_text="How many days ahead we should start looking for slots",
-        default=0,
-    )
-
-    end = models.PositiveSmallIntegerField(
-        help_text="How many days ahead we should stop looking for slots",
-        default=0,
-    )
-
-    # The default is in the database so that the previous release, which doesn't
-    # know this column, can still add rows while this one deploys
-    schedule = models.CharField(
-        choices=SCHEDULE_CHOICES,
-        max_length=_choice_length(SCHEDULE_CHOICES),
-        db_default="",
-    )
-
-    history = HistoricalRecords()
+    class Meta:
+        abstract = True
 
     def __str__(self):
-        return f"{self.get_report_display()}: {self.get_schedule_display()}"
+        return str(self._meta.verbose_name)
 
 
-class RelatedAddress(models.Model):
-    """Related addresses for email configs"""
+class AdviseeSignupsSettings(ReportSettings):
+    class Meta:
+        verbose_name = "Advisee locations to advisees"
 
-    name = models.CharField(max_length=255)
-    address = models.EmailField()
-    message = models.ForeignKey(
-        EmailConfig,
-        on_delete=models.CASCADE,
-        related_name="addresses",
-    )
-    field = models.CharField(
-        choices=RELATED_ADDRESS_CHOICES,
-        max_length=_choice_length(RELATED_ADDRESS_CHOICES),
-    )
 
-    def __str__(self):
-        return f"{self.get_field_display()}: {self.address}"
+class AdvisorSignupsSettings(ReportSettings):
+    class Meta:
+        verbose_name = "Advisee locations to advisors"
+
+
+class FacilitatorSignupsSettings(ReportSettings):
+    class Meta:
+        verbose_name = "Advisee locations to facilitators"
+
+
+class AllSignupsSettings(ReportSettings):
+    class Meta:
+        verbose_name = "Full signup report"
+
+
+class UnassignedAdvisorsSettings(ReportSettings):
+    class Meta:
+        verbose_name = "Unassigned advisees to advisors"
+
+
+class UnassignedAdminsWeekSettings(ReportSettings):
+    class Meta:
+        verbose_name = "Unassigned advisees to admins (week ahead)"
+
+
+class UnassignedAdminsDaySettings(ReportSettings):
+    class Meta:
+        verbose_name = "Unassigned advisees to admins (next day)"

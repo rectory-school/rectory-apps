@@ -23,7 +23,7 @@ yarn install --frozen-lockfile   # needed for collectstatic, and so for tests us
 uv run python manage.py migrate  # SQLite (db.sqlite3) unless DATABASE_URL is set
 uv run python manage.py createsuperuser
 DEBUG=true uv run python manage.py runserver
-uv run python manage.py send_reports mon_10am # create that schedule's enrichment emails and send queued mail
+uv run python manage.py email_all_signups --days-ahead 0 --no-send # queue a report email without sending
 ```
 
 These are the PR checks, along with a Docker image build:
@@ -67,7 +67,7 @@ A `Signup` can become invalid after the fact, when its option is later made unav
 
 ### Jobs and email
 
-Periodic work is management commands run by DigitalOcean scheduled jobs (`.do/app.yaml`). `sis_sync` runs daily at 7:00 Eastern, an hour before the Monday rush of enrichment assignments. Email times are in code (`enrichment/schedules.py`), each with a matching `send_reports` job that turns the enabled `EmailConfig`s on that schedule into `OutgoingMessage` rows and sends them. `stored_mail` sends them one at a time; `send_queued_mail` retries failures (at least an hour apart) until `discard_after`. Nothing polls the database, so it can scale to zero. Feature code should queue mail this way rather than send it directly (login links are the exception).
+Periodic work is management commands run by DigitalOcean scheduled jobs (`.do/app.yaml`). `sis_sync` runs daily at 7:00 Eastern, an hour before the Monday rush of enrichment assignments. Each report email has a `queue_*(start, end)` function in `enrichment/emails.py` that only creates `OutgoingMessage` rows. Its `email_*` management command (scheduled in `.do/app.yaml`, which is where send times live) and the admin's "Send now" call it, then `stored_mail/sending.py:send_queued`, which sends everything ready one message at a time. `send_queued_mail` retries failures (at least an hour apart) until `discard_after`. Sender, additional addresses and whether a report sends on schedule are a `django-solo` settings page per report. Nothing polls the database, so it can scale to zero. Feature code should queue mail this way rather than send it directly (login links are the exception).
 
 ### Permissions and admin
 

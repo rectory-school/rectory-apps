@@ -1,0 +1,42 @@
+{% extends "admin/base_site.html" %}
+
+{% block extrahead %}
+  {{ block.super }}
+  <script src="{% url 'admin:jsi18n' %}"></script>
+  {{ media }}
+{% endblock %}
+
+{% block content %}
+<form method="get">
+  {{ form.as_p }}
+  <input type="submit" value="Preview these dates">
+</form>
+
+{% if form.is_valid %}
+  <h2>Slots included</h2>
+  <ul>
+    {% for slot in slots %}
+      <li>{{ slot.date|date:"l, F j" }}{% if slot.title %}: {{ slot.title }}{% endif %}</li>
+    {% empty %}
+      <li>None, so nothing would be sent</li>
+    {% endfor %}
+  </ul>
+
+  <h2>Recipients</h2>
+  <p>{{ recipients }}</p>
+  {% for label, value in additional %}
+    <h3>{{ label }}</h3>
+    <p>{{ value|linebreaksbr }}</p>
+  {% endfor %}
+
+  {% if slots %}
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="start" value="{{ form.cleaned_data.start|date:'Y-m-d' }}">
+      <input type="hidden" name="end" value="{{ form.cleaned_data.end|date:'Y-m-d' }}">
+      <p>This emails the real recipients immediately.</p>
+      <input type="submit" value="Send now">
+    </form>
+  {% endif %}
+{% endif %}
+{% endblock %}

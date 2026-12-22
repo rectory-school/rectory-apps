@@ -1,4 +1,4 @@
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from datetime import date, timedelta
 from typing import Any, NamedTuple
 
@@ -11,11 +11,8 @@ from django.utils import timezone
 
 from blackbaud.advising import get_advisees, get_advisees_by_advisors
 from blackbaud.models import Student, Teacher
-from enrichment.models import (
-    EmailConfig,
-    Slot,
-)
-from enrichment.models import RelatedAddress as DefaultAddress
+from enrichment import models
+from enrichment.models import ReportSettings, Slot, parse_addresses
 from enrichment.slots import (
     CurrentSelection,
     GridGenerator,
@@ -39,7 +36,7 @@ class AddressPair(NamedTuple):
 
 
 class OutgoingEmail(NamedTuple):
-    cfg: EmailConfig
+    cfg: ReportSettings
     template_name: str
     context: dict[str, Any]
     subject: str
@@ -63,6 +60,7 @@ class OutgoingEmail(NamedTuple):
         except TemplateDoesNotExist:
             return None
 
+    @transaction.atomic
     def create_outgoing_message(self) -> OutgoingMessage:
         """Create and return the outgoing message. This function
         count not be implemented as returning an unsaved object
@@ -85,15 +83,17 @@ class OutgoingEmail(NamedTuple):
             "reply-to": set(self.reply_to_addresses),
         }
 
-        # Add on the default addresses
-        for default_address in self.cfg.addresses.all():
-            assert isinstance(default_address, DefaultAddress)
+        # Add on the additional addresses from the settings
+        additional = {
+            "to": self.cfg.to_addresses,
+            "cc": self.cfg.cc_addresses,
+            "bcc": self.cfg.bcc_addresses,
+            "reply-to": self.cfg.reply_to_addresses,
+        }
 
-            pair_types[default_address.field].add(
-                AddressPair(
-                    name=default_address.name,
-                    address=default_address.address,
-                )
+        for field, value in additional.items():
+            pair_types[field].update(
+                AddressPair(name, address) for name, address in parse_addresses(value)
             )
 
         for field, address_pairs in pair_types.items():
@@ -107,7 +107,9 @@ class OutgoingEmail(NamedTuple):
                 del related_address
 
         ExtraHeader.objects.create(
-            message=outgoing_message, key="X-Email-Config-Id", value=f"{self.cfg.pk}"
+            message=outgoing_message,
+            key="X-Email-Report",
+            value=self.cfg._meta.model_name,
         )
         return outgoing_message
 
@@ -130,7 +132,7 @@ def _unassigned_by_slot(
     }
 
 
-def unassigned_admin(cfg: EmailConfig, slots: set[Slot]) -> Iterable[OutgoingEmail]:
+def unassigned_admin(cfg: ReportSettings, slots: set[Slot]) -> Iterable[OutgoingEmail]:
     """Generate report for unassigned advisees to admins"""
 
     advisees_by_advisor = get_advisees_by_advisors()
@@ -177,7 +179,9 @@ def unassigned_admin(cfg: EmailConfig, slots: set[Slot]) -> Iterable[OutgoingEma
     )
 
 
-def unassigned_advisor(cfg: EmailConfig, slots: set[Slot]) -> Iterable[OutgoingEmail]:
+def unassigned_advisor(
+    cfg: ReportSettings, slots: set[Slot]
+) -> Iterable[OutgoingEmail]:
     """Generate reports for unassigned advisees to advisors"""
 
     data = get_advisees_by_advisors()
@@ -190,7 +194,7 @@ def unassigned_advisor(cfg: EmailConfig, slots: set[Slot]) -> Iterable[OutgoingE
 
 
 def _unassigned_for_advisor(
-    cfg: EmailConfig,
+    cfg: ReportSettings,
     advisor: Teacher,
     advisees: set[Student],
     unassigned_by_slot: dict[Slot, set[Student]],
@@ -232,7 +236,7 @@ def _unassigned_for_advisor(
     )
 
 
-def all_signups(cfg: EmailConfig, slots: set[Slot]) -> Iterable[OutgoingEmail]:
+def all_signups(cfg: ReportSettings, slots: set[Slot]) -> Iterable[OutgoingEmail]:
     students_by_id: dict[int, Student] = {
         pair.student.pk: pair.student for pair in get_advisees()
     }
@@ -253,7 +257,7 @@ def all_signups(cfg: EmailConfig, slots: set[Slot]) -> Iterable[OutgoingEmail]:
     )
 
 
-def advisee_signups(cfg: EmailConfig, slots: set[Slot]) -> Iterable[OutgoingEmail]:
+def advisee_signups(cfg: ReportSettings, slots: set[Slot]) -> Iterable[OutgoingEmail]:
     """Personalized emails to every advisee"""
 
     ordered_slots = sorted(slots, key=lambda obj: obj.date)
@@ -295,7 +299,7 @@ def advisee_signups(cfg: EmailConfig, slots: set[Slot]) -> Iterable[OutgoingEmai
         )
 
 
-def advisor_signups(cfg: EmailConfig, slots: set[Slot]) -> Iterable[OutgoingEmail]:
+def advisor_signups(cfg: ReportSettings, slots: set[Slot]) -> Iterable[OutgoingEmail]:
     """Personalized emails to every advisor"""
 
     ordered_slots = sorted(slots, key=lambda obj: obj.date)
@@ -336,13 +340,15 @@ def advisor_signups(cfg: EmailConfig, slots: set[Slot]) -> Iterable[OutgoingEmai
         )
 
 
-def facilitator_signups(cfg: EmailConfig, slots: set[Slot]) -> Iterable[OutgoingEmail]:
+def facilitator_signups(
+    cfg: ReportSettings, slots: set[Slot]
+) -> Iterable[OutgoingEmail]:
     """Personalized emails to every facilitator"""
 
     # If the job hasn't run in a while for any reason, we want to make sure we are not
     # sending old garbage e-mails. Suppress slots that were in the past.
 
-    slots = {slot for slot in slots if slot.date >= timezone.now().date()}
+    slots = {slot for slot in slots if slot.date >= timezone.localdate()}
 
     if not slots:
         log.warning("got a facilitator signup call with no valid slots")
@@ -383,68 +389,66 @@ def facilitator_signups(cfg: EmailConfig, slots: set[Slot]) -> Iterable[Outgoing
         )
 
 
-def get_outgoing_messages(cfg: EmailConfig, date: date) -> Iterable[OutgoingEmail]:
-    start_date = date + timedelta(days=cfg.start)
-    end_date = date + timedelta(days=cfg.end)
-    slots = set(Slot.objects.filter(date__gte=start_date, date__lte=end_date))
+def _queue(
+    settings_model: type[ReportSettings],
+    build: Callable[[ReportSettings, set[Slot]], Iterable[OutgoingEmail]],
+    start: date,
+    end: date,
+) -> int:
+    """Queue a report on the slots from start to end, returning the message count.
+
+    Nothing is sent. Nothing is queued if any message fails, so trying again
+    can't send the earlier ones twice.
+    """
+
+    slots = set(Slot.objects.filter(date__gte=start, date__lte=end))
 
     if not slots:
-        return
+        return 0
 
-    callable_map = {
-        "unassigned_advisor": unassigned_advisor,
-        "unassigned_admin": unassigned_admin,
-        "all_signups": all_signups,
-        "advisee_signups": advisee_signups,
-        "advisor_signups": advisor_signups,
-        "facilitator_signups": facilitator_signups,
-    }
-
-    func = callable_map[cfg.report]
-    yield from func(cfg, slots)
-
-
-def execute_job(cfg: EmailConfig, date: date) -> int:
-    """Queue the messages for one config, returning how many there were.
-
-    Nothing is queued if any message fails, so a later run can't send the
-    earlier ones twice.
-    """
-
-    count = 0
+    cfg = settings_model.get_solo()
 
     with transaction.atomic():
-        for msg in get_outgoing_messages(cfg, date):
-            msg.create_outgoing_message()
-            count += 1
-
-        cfg.last_sent = timezone.now()
-        cfg.save()
-
-    return count
+        return len([msg.create_outgoing_message() for msg in build(cfg, slots)])
 
 
-def create_scheduled_messages(schedule: str) -> bool:
-    """Queue the messages for every enabled email config on a schedule.
+def queue_advisee_signups(start: date, end: date) -> int:
+    return _queue(models.AdviseeSignupsSettings, advisee_signups, start, end)
 
-    A config that fails is logged and doesn't stop the others. Returns False if
-    any failed.
-    """
 
-    today = timezone.localdate()
-    succeeded = True
+def queue_advisor_signups(start: date, end: date) -> int:
+    return _queue(models.AdvisorSignupsSettings, advisor_signups, start, end)
 
-    for job in EmailConfig.objects.filter(enabled=True, schedule=schedule):
-        log.info("Preparing enrichment outgoing emails", job=job)
 
-        try:
-            execute_job(job, today)
-            log.info("Finished creating outgoing emails", job=job)
-        except Exception as exc:
-            log.exception("Error when running job", exc=exc)
-            succeeded = False
+def queue_facilitator_signups(start: date, end: date) -> int:
+    return _queue(models.FacilitatorSignupsSettings, facilitator_signups, start, end)
 
-    return succeeded
+
+def queue_all_signups(start: date, end: date) -> int:
+    return _queue(models.AllSignupsSettings, all_signups, start, end)
+
+
+def queue_unassigned_advisors(start: date, end: date) -> int:
+    return _queue(models.UnassignedAdvisorsSettings, unassigned_advisor, start, end)
+
+
+def queue_unassigned_admins_week(start: date, end: date) -> int:
+    return _queue(models.UnassignedAdminsWeekSettings, unassigned_admin, start, end)
+
+
+def queue_unassigned_admins_day(start: date, end: date) -> int:
+    return _queue(models.UnassignedAdminsDaySettings, unassigned_admin, start, end)
+
+
+# The settings and builder for each report, for making samples and tests
+REPORTS = {
+    models.AdviseeSignupsSettings: advisee_signups,
+    models.AdvisorSignupsSettings: advisor_signups,
+    models.FacilitatorSignupsSettings: facilitator_signups,
+    models.AllSignupsSettings: all_signups,
+    models.UnassignedAdvisorsSettings: unassigned_advisor,
+    models.UnassignedAdminsWeekSettings: unassigned_admin,
+}
 
 
 def comma_format_list(elems: list[str]) -> str:

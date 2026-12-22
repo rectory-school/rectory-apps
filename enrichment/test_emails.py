@@ -10,19 +10,17 @@ from django.conf import settings
 
 import blackbaud.models
 from enrichment.emails import (
+    REPORTS,
     AddressPair,
     OutgoingEmail,
     comma_format_list,
     deduplicate_address_pairs,
-    get_outgoing_messages,
     unassigned_advisor,
 )
 from enrichment.models import (
-    EMAIL_REPORT_CHOICES,
-    EmailConfig,
     Option,
-    RelatedAddress,
     Slot,
+    UnassignedAdvisorsSettings,
 )
 
 COMMA_LIST_EXPECTATIONS = (
@@ -54,8 +52,8 @@ DEDUPLICATED_PAIR_EXPECTATIONS = (
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("report_name", [choice[0] for choice in EMAIL_REPORT_CHOICES])
-def test_generate_email_html(report_name: str):
+@pytest.mark.parametrize("settings_model", REPORTS)
+def test_generate_email_html(settings_model):
     middle_school = blackbaud.models.School(
         sis_id=uuid4().hex,
         active=True,
@@ -142,25 +140,15 @@ def test_generate_email_html(report_name: str):
     option.teacher = teacher
     option.save()
 
-    cfg = EmailConfig()
-    cfg.report = report_name
-    cfg.start = 0
-    cfg.end = 0
-
-    cfg.from_name = "Rectory Enrichment System"
-    cfg.from_address = "server@apps.rectoryschool.org"
-
-    cfg.save()
-
-    msgs = get_outgoing_messages(cfg, slot.date)
+    msgs = REPORTS[settings_model](settings_model.get_solo(), {slot})
 
     for msg in msgs:
         assert msg.message_html
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("report_name", [choice[0] for choice in EMAIL_REPORT_CHOICES])
-def test_generate_email_text(report_name: str):
+@pytest.mark.parametrize("settings_model", REPORTS)
+def test_generate_email_text(settings_model):
     middle_school = blackbaud.models.School(
         sis_id=uuid4().hex,
         active=True,
@@ -247,17 +235,7 @@ def test_generate_email_text(report_name: str):
     option.teacher = teacher
     option.save()
 
-    cfg = EmailConfig()
-    cfg.report = report_name
-    cfg.start = 0
-    cfg.end = 0
-
-    cfg.from_name = "Rectory Enrichment System"
-    cfg.from_address = "server@apps.rectoryschool.org"
-
-    cfg.save()
-
-    msgs = get_outgoing_messages(cfg, slot.date)
+    msgs = REPORTS[settings_model](settings_model.get_solo(), {slot})
 
     for msg in msgs:
         assert msg.message_text
@@ -269,21 +247,8 @@ def test_advisor_unassigned():
 
     teacher, student, slot = _basic_setup()
 
-    cfg = EmailConfig()
-    cfg.report = "unassigned_advisor"
-    cfg.start = 0
-    cfg.end = 6
-    cfg.from_name = "Rectory Enrichment System"
-    cfg.from_address = "server@apps.rectoryschool.org"
-
-    cfg.save()
-
-    RelatedAddress.objects.create(
-        name="Lisa",
-        address="admin-user@rectoryschool.org",
-        field="reply-to",
-        message=cfg,
-    )
+    cfg = UnassignedAdvisorsSettings.get_solo()
+    cfg.reply_to_addresses = "Lisa <admin-user@rectoryschool.org>"
 
     msgs = list(unassigned_advisor(cfg, {slot}))
     assert len(msgs) == 1

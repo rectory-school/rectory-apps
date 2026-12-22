@@ -14,7 +14,13 @@ from django.utils import timezone
 import blackbaud.models
 from accounts.models import User
 from enrichment import emails
-from enrichment.models import EmailConfig, LocationOverride, Option, Signup, Slot
+from enrichment.models import (
+    FacilitatorSignupsSettings,
+    LocationOverride,
+    Option,
+    Signup,
+    Slot,
+)
 from enrichment.slots import GridGenerator
 from stored_mail.models import OutgoingMessage
 
@@ -80,13 +86,7 @@ def data() -> SimpleNamespace:
             location="Library",
             start_date=today - timedelta(days=30),
         ),
-        cfg=EmailConfig.objects.create(
-            report="facilitator_signups",
-            from_name="Enrichment",
-            from_address="server@example.org",
-            end=14,
-            schedule="mon_10am",
-        ),
+        cfg=FacilitatorSignupsSettings.get_solo(),
     )
 
 
@@ -165,7 +165,7 @@ def test_assign_rejects_option_exclusive_to_another_slot(data, client, superuser
     assert assign(data.first_slot) == {"success": True}
 
 
-def test_failed_email_job_leaves_no_messages(data, monkeypatch):
+def test_failure_partway_queues_nothing(data):
     def fail_after_first(cfg, slots):
         yield emails.OutgoingEmail(
             cfg=cfg,
@@ -177,12 +177,15 @@ def test_failed_email_job_leaves_no_messages(data, monkeypatch):
         assert OutgoingMessage.objects.count() == 1
         raise KeyError("failure on a later message")
 
-    monkeypatch.setattr(emails, "facilitator_signups", fail_after_first)
-    assert not emails.create_scheduled_messages("mon_10am")
+    with pytest.raises(KeyError):
+        emails._queue(
+            FacilitatorSignupsSettings,
+            fail_after_first,
+            data.first_slot.date,
+            data.second_slot.date,
+        )
 
     assert not OutgoingMessage.objects.exists()
-    data.cfg.refresh_from_db()
-    assert data.cfg.last_sent is None
 
 
 @pytest.fixture()

@@ -1,9 +1,8 @@
 """Sending of queued email"""
 
 from datetime import timedelta
-from threading import Thread
 
-from django.db import connection, transaction
+from django.db import transaction
 from django.db.models import Q, QuerySet
 from django.utils import timezone
 from structlog import get_logger
@@ -38,21 +37,6 @@ def send_queued():
 
     for pk in list(_ready_to_send().values_list("pk", flat=True)):
         _send_one(pk)
-
-
-def send_queued_in_background() -> Thread:
-    """Send the queue without holding up a web request"""
-
-    def run():
-        try:
-            send_queued()
-        finally:
-            # The thread has its own database connection
-            connection.close()
-
-    thread = Thread(target=run, name="send-queued-mail")
-    thread.start()
-    return thread
 
 
 def _send_one(pk: int):

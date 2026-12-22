@@ -9,16 +9,8 @@ from django.db import transaction
 from django.template import TemplateDoesNotExist
 
 import blackbaud.models
-from enrichment.emails import get_outgoing_messages
-from enrichment.models import (
-    EMAIL_REPORT_CHOICES,
-    RELATED_ADDRESS_CHOICES,
-    EmailConfig,
-    Option,
-    RelatedAddress,
-    Signup,
-    Slot,
-)
+from enrichment.emails import REPORTS
+from enrichment.models import Option, Signup, Slot
 
 
 class Rollback(Exception):
@@ -176,49 +168,23 @@ def _make_samples():
     signup_peachick.admin_locked = False
     signup_peachick.save()
 
-    cfgs: list[EmailConfig] = []
+    for settings_model, build in REPORTS.items():
+        name = settings_model._meta.model_name
+        cfg = settings_model.get_solo()
 
-    for report_name, _ in EMAIL_REPORT_CHOICES:
-        cfg = EmailConfig()
-        cfg.report = report_name
-        cfg.start = 0
-        cfg.end = 0
+        for field in ("to", "cc", "bcc", "reply_to"):
+            address = f"Sample related: {field} <{field}@example.org>"
+            setattr(cfg, f"{field}_addresses", address)
 
-        cfg.from_name = "Rectory Enrichment System"
-        cfg.from_address = "server@apps.rectoryschool.org"
+        for i, msg in enumerate(build(cfg, {slot})):
+            try:
+                with open(f"scratch/email-sample/{name}_{i}.html", "w") as f_out:
+                    f_out.write(msg.message_html)
+            except TemplateDoesNotExist:
+                print(f"Did not have html template for {name}")
 
-        cfg.save()
-        cfgs.append(cfg)
-
-        for addr_type, _ in RELATED_ADDRESS_CHOICES:
-            RelatedAddress.objects.create(
-                name=f"Sample related: {addr_type}",
-                address=f"{addr_type}@example.org",
-                field=addr_type,
-                message=cfg,
-            )
-
-    for cfg in cfgs:
-        try:
-            msgs = get_outgoing_messages(cfg, slot.date)
-
-            for i, msg in enumerate(msgs):
-                try:
-                    html = msg.message_html
-                    with open(
-                        f"scratch/email-sample/{msg.cfg.report}_{i}.html", "w"
-                    ) as f_out:
-                        f_out.write(html)
-                except TemplateDoesNotExist:
-                    print(f"Did not have html template for {cfg.report}")
-
-                try:
-                    text = msg.message_text
-                    with open(
-                        f"scratch/email-sample/{msg.cfg.report}_{i}.txt", "w"
-                    ) as f_out:
-                        f_out.write(text)
-                except TemplateDoesNotExist:
-                    print(f"Did not have text template for {cfg.report}")
-        except KeyError:
-            print(f"Did not have backing keys for {cfg.report}")
+            try:
+                with open(f"scratch/email-sample/{name}_{i}.txt", "w") as f_out:
+                    f_out.write(msg.message_text)
+            except TemplateDoesNotExist:
+                print(f"Did not have text template for {name}")

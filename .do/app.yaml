@@ -110,23 +110,10 @@ jobs:
   instance_size_slug: apps-s-1vcpu-0.5gb
   kind: SCHEDULED
   schedule:
-    cron: '0 5 * * 2,3,5'
+    cron: '0 10 * * 1,3,5'
     time_zone: America/New_York
-  name: reports-tue-wed-fri-5am
-  run_command: python manage.py send_reports tue_wed_fri_5am
-  image:
-    registry_type: GHCR
-    registry: rectory-school
-    repository: rectory-apps
-    digest: ${IMAGE_DIGEST}
-- instance_count: 1
-  instance_size_slug: apps-s-1vcpu-0.5gb
-  kind: SCHEDULED
-  schedule:
-    cron: '0 8 * * 2,3'
-    time_zone: America/New_York
-  name: reports-tue-wed-8am
-  run_command: python manage.py send_reports tue_wed_8am
+  name: email-advisee-signups
+  run_command: python manage.py email_advisee_signups --days-ahead 1
   image:
     registry_type: GHCR
     registry: rectory-school
@@ -138,8 +125,34 @@ jobs:
   schedule:
     cron: '0 10 * * 1,3,5'
     time_zone: America/New_York
-  name: reports-mon-wed-fri-10am
-  run_command: python manage.py send_reports mon_wed_fri_10am
+  name: email-advisor-signups
+  run_command: python manage.py email_advisor_signups --days-ahead 1
+  image:
+    registry_type: GHCR
+    registry: rectory-school
+    repository: rectory-apps
+    digest: ${IMAGE_DIGEST}
+- instance_count: 1
+  instance_size_slug: apps-s-1vcpu-0.5gb
+  kind: SCHEDULED
+  schedule:
+    cron: '0 10 * * 1,3,5'
+    time_zone: America/New_York
+  name: email-facilitator-signups
+  run_command: python manage.py email_facilitator_signups --days-ahead 1
+  image:
+    registry_type: GHCR
+    registry: rectory-school
+    repository: rectory-apps
+    digest: ${IMAGE_DIGEST}
+- instance_count: 1
+  instance_size_slug: apps-s-1vcpu-0.5gb
+  kind: SCHEDULED
+  schedule:
+    cron: '0 10 * * 1,3,5'
+    time_zone: America/New_York
+  name: email-all-signups
+  run_command: python manage.py email_all_signups --days-ahead 0
   image:
     registry_type: GHCR
     registry: rectory-school
@@ -151,8 +164,21 @@ jobs:
   schedule:
     cron: '0 10 * * 1'
     time_zone: America/New_York
-  name: reports-mon-10am
-  run_command: python manage.py send_reports mon_10am
+  name: email-unassigned-advisors-week
+  run_command: python manage.py email_unassigned_advisors --days-ahead 0 4
+  image:
+    registry_type: GHCR
+    registry: rectory-school
+    repository: rectory-apps
+    digest: ${IMAGE_DIGEST}
+- instance_count: 1
+  instance_size_slug: apps-s-1vcpu-0.5gb
+  kind: SCHEDULED
+  schedule:
+    cron: '0 8 * * 2,3'
+    time_zone: America/New_York
+  name: email-unassigned-advisors-day
+  run_command: python manage.py email_unassigned_advisors --days-ahead 2
   image:
     registry_type: GHCR
     registry: rectory-school
@@ -164,8 +190,21 @@ jobs:
   schedule:
     cron: '0 14 * * 1'
     time_zone: America/New_York
-  name: reports-mon-2pm
-  run_command: python manage.py send_reports mon_2pm
+  name: email-unassigned-admins-week
+  run_command: python manage.py email_unassigned_admins_week --days-ahead 0 4
+  image:
+    registry_type: GHCR
+    registry: rectory-school
+    repository: rectory-apps
+    digest: ${IMAGE_DIGEST}
+- instance_count: 1
+  instance_size_slug: apps-s-1vcpu-0.5gb
+  kind: SCHEDULED
+  schedule:
+    cron: '0 5 * * 2,3,5'
+    time_zone: America/New_York
+  name: email-unassigned-admins-day
+  run_command: python manage.py email_unassigned_admins_day --days-ahead 1
   image:
     registry_type: GHCR
     registry: rectory-school

@@ -1,28 +1,32 @@
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from datetime import date, datetime, time, timedelta
+from threading import Thread
 from urllib.parse import urlencode
 
 from django import forms
 from django.conf import settings
 from django.contrib import admin, messages
-from django.contrib.admin.widgets import AdminSplitDateTime
+from django.contrib.admin.widgets import AdminDateWidget, AdminSplitDateTime
+from django.core.exceptions import PermissionDenied
+from django.db import connection
 from django.db.models import Count, Q
+from django.shortcuts import redirect
 from django.template.defaultfilters import pluralize
 from django.template.response import TemplateResponse
-from django.urls import reverse
+from django.urls import path, reverse
 from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.html import format_html, format_html_join
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext_lazy as _
+from solo.admin import SingletonModelAdmin
 from structlog import get_logger
 
-from enrichment import models
-from enrichment.emails import execute_job
+from enrichment import emails, models
 from enrichment.slots import get_upcoming_invalid_signups
 from enrichment.views import get_monday
-from stored_mail.sending import send_queued_in_background
+from stored_mail.sending import send_queued
 
 log = get_logger(__name__)
 
@@ -289,78 +293,171 @@ def default_editable_until(for_date: date, tzinfo) -> datetime:
         return tzinfo.localize(out)
 
 
-class RelatedAddressInline(admin.TabularInline):
-    model = models.RelatedAddress
+def upcoming_friday(today: date) -> date:
+    return today + timedelta(days=(4 - today.weekday()) % 7)
 
 
-@admin.register(models.EmailConfig)
-class EmailConfigAdmin(admin.ModelAdmin):
-    """Email config admin"""
+class SendNowForm(forms.Form):
+    start = forms.DateField(widget=AdminDateWidget)
+    end = forms.DateField(widget=AdminDateWidget)
 
-    inlines = [RelatedAddressInline]
+    def clean(self):
+        data = super().clean()
+        start, end = data.get("start"), data.get("end")
 
-    list_display = ["report", "schedule", "enabled", "last_sent"]
-    readonly_fields = ("last_sent",)
-    actions = ["send_now"]
+        if start and start < timezone.localdate():
+            self.add_error("start", "This can't be before today")
+
+        if start and end and end < start:
+            self.add_error("end", "This can't be before the start")
+
+        return data
+
+
+class ReportSettingsAdmin(SingletonModelAdmin):
+    """Settings for a report email, with a page to send it on demand"""
+
+    change_form_template = "admin/enrichment/report_settings.html"
+
+    queue: Callable[[date, date], int]
+    recipients: str
 
     fieldsets = (
+        (None, {"fields": ("enabled", "from_name", "from_address")}),
         (
-            None,
+            "Additional addresses",
             {
                 "fields": (
-                    "report",
-                    "start",
-                    "end",
-                    "schedule",
-                    "enabled",
-                    "last_sent",
+                    "to_addresses",
+                    "cc_addresses",
+                    "bcc_addresses",
+                    "reply_to_addresses",
                 )
-            },
-        ),
-        (
-            "From",
-            {
-                "fields": (
-                    "from_name",
-                    "from_address",
-                ),
             },
         ),
     )
 
-    @admin.action(description=_("Send now"), permissions=["change"])
-    def send_now(self, request, queryset):
-        # These can go to every student, so ask first
-        if "confirm" not in request.POST:
-            return TemplateResponse(
-                request,
-                "admin/enrichment/emailconfig/send_now.html",
-                {
-                    **self.admin_site.each_context(request),
-                    "title": _("Send now"),
-                    "opts": self.model._meta,
-                    "configs": queryset,
-                    "selected": request.POST.getlist(
-                        admin.helpers.ACTION_CHECKBOX_NAME
-                    ),
-                    "select_across": request.POST.get("select_across", "0"),
-                    "action_checkbox_name": admin.helpers.ACTION_CHECKBOX_NAME,
-                },
+    def get_urls(self):
+        opts = self.model._meta
+        send_now = path(
+            "send-now/",
+            self.admin_site.admin_view(self.send_now),
+            name=f"{opts.app_label}_{opts.model_name}_send_now",
+        )
+        return [send_now, *super().get_urls()]
+
+    def send_now(self, request):
+        if not self.has_change_permission(request):
+            raise PermissionDenied
+
+        today = timezone.localdate()
+        defaults = {"start": today, "end": upcoming_friday(today)}
+
+        # Changing the dates reloads the page to preview them. Only the button
+        # under the preview posts, so what is sent is what was shown.
+        if request.method == "POST":
+            form = SendNowForm(request.POST)
+        else:
+            form = SendNowForm(request.GET if "start" in request.GET else defaults)
+
+        slots = []
+        if form.is_valid():
+            start, end = form.cleaned_data["start"], form.cleaned_data["end"]
+
+            if request.method == "POST":
+                return self._send(request, start, end)
+
+            slots = models.Slot.objects.filter(date__gte=start, date__lte=end).order_by(
+                "date", "pk"
             )
 
-        count = 0
+        config = self.model.get_solo()
+        additional = [
+            (field.verbose_name, value)
+            for field in self.model._meta.fields
+            if field.name.endswith("_addresses")
+            and (value := getattr(config, field.name))
+        ]
 
-        for config in queryset:
-            try:
-                count += execute_job(config, timezone.localdate())
-            except Exception as exc:
-                log.exception("Error when sending now", exc=exc)
-                self.message_user(request, f"Unable to create {config}", messages.ERROR)
+        return TemplateResponse(
+            request,
+            "admin/enrichment/send_now.html",
+            {
+                **self.admin_site.each_context(request),
+                "title": f"Send now: {config}",
+                "opts": self.model._meta,
+                "media": self.media + form.media,
+                "form": form,
+                "slots": slots,
+                "recipients": self.recipients,
+                "additional": additional,
+            },
+        )
+
+    def _send(self, request, start: date, end: date):
+        try:
+            count = self.queue(start, end)
+        except Exception as exc:
+            log.exception("Error when sending now", exc=exc)
+            self.message_user(request, "Unable to create the emails", messages.ERROR)
+            return redirect(request.path)
 
         message = f"{count} email{pluralize(count)} queued"
 
         if count and settings.STORED_MAIL_SEND_ENABLED:
-            send_queued_in_background()
+            # A large report takes longer to send than a web request is allowed
+            Thread(target=_send_then_disconnect, name="send-queued-mail").start()
             message += " and now sending"
 
         self.message_user(request, message, messages.SUCCESS)
+        return redirect(request.path)
+
+
+def _send_then_disconnect():
+    try:
+        send_queued()
+    finally:
+        # The thread has its own database connection
+        connection.close()
+
+
+@admin.register(models.AdviseeSignupsSettings)
+class AdviseeSignupsSettingsAdmin(ReportSettingsAdmin):
+    queue = staticmethod(emails.queue_advisee_signups)
+    recipients = "Every advisee"
+
+
+@admin.register(models.AdvisorSignupsSettings)
+class AdvisorSignupsSettingsAdmin(ReportSettingsAdmin):
+    queue = staticmethod(emails.queue_advisor_signups)
+    recipients = "Every advisor"
+
+
+@admin.register(models.FacilitatorSignupsSettings)
+class FacilitatorSignupsSettingsAdmin(ReportSettingsAdmin):
+    queue = staticmethod(emails.queue_facilitator_signups)
+    recipients = "Every facilitator with an option available"
+
+
+@admin.register(models.AllSignupsSettings)
+class AllSignupsSettingsAdmin(ReportSettingsAdmin):
+    queue = staticmethod(emails.queue_all_signups)
+    recipients = "Only the additional addresses"
+
+
+@admin.register(models.UnassignedAdvisorsSettings)
+class UnassignedAdvisorsSettingsAdmin(ReportSettingsAdmin):
+    queue = staticmethod(emails.queue_unassigned_advisors)
+    recipients = "Advisors with unassigned advisees"
+
+
+@admin.register(models.UnassignedAdminsWeekSettings)
+class UnassignedAdminsWeekSettingsAdmin(ReportSettingsAdmin):
+    queue = staticmethod(emails.queue_unassigned_admins_week)
+    recipients = "Only the additional addresses"
+
+
+@admin.register(models.UnassignedAdminsDaySettings)
+class UnassignedAdminsDaySettingsAdmin(ReportSettingsAdmin):
+    queue = staticmethod(emails.queue_unassigned_admins_day)
+    recipients = "Only the additional addresses"
