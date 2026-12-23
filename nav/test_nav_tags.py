@@ -1,6 +1,7 @@
 """Tests for the nav template tags"""
 
 import pytest
+from django.contrib.auth.models import Permission
 from django.template import Context
 from django.test import RequestFactory
 
@@ -33,3 +34,28 @@ def test_auth_button_escapes_user_name(rf: RequestFactory, is_hijacked: bool):
 
     assert "<b>" not in actual
     assert "&lt;b&gt;A&lt;/b&gt; B" in actual
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "codename,shown",
+    [
+        ("assign_all_advisees", True),
+        ("assign_other_advisees", True),
+        ("view_reports", True),
+        # Doesn't give access to any of the pages
+        ("set_admin_locked", False),
+    ],
+)
+def test_enrichment_link_is_shown_to_those_who_can_use_it(
+    client, static_files, codename: str, shown: bool
+):
+    user = User.objects.create(email="user@example.org")
+    user.user_permissions.add(
+        Permission.objects.get(content_type__app_label="enrichment", codename=codename)
+    )
+    client.force_login(user)
+
+    content = client.get("/").content.decode()
+
+    assert ('href="/enrichment/"' in content) == shown
