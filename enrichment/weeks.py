@@ -22,11 +22,24 @@ class WeekConverter:
 register_converter(WeekConverter, "week")
 
 
-def get_monday(d: date | None = None) -> date:
-    d = d or date.today()
-
+def get_monday(d: date) -> date:
     # Since Monday is 0 this logic works
     return d - timedelta(days=d.weekday())
+
+
+def current_week(today: date | None = None) -> date:
+    """The Monday of the week to show when none has been chosen
+
+    At the weekend that's the coming week, which is what people are assigning.
+    """
+
+    today = today or date.today()
+
+    # Two days on, a Saturday or Sunday has become the following week
+    if today.weekday() >= 5:
+        today += timedelta(days=2)
+
+    return get_monday(today)
 
 
 def school_year(d: date) -> int:

@@ -32,7 +32,7 @@ from enrichment.slots import (
     SlotID,
     StudentID,
 )
-from enrichment.weeks import get_monday, home_url, school_year, week_url
+from enrichment.weeks import current_week, get_monday, home_url, school_year, week_url
 
 
 def _own_advisees(user: User) -> set[Student]:
@@ -75,7 +75,7 @@ class WeekMixin(View):
 
     @property
     def week_of(self) -> date:
-        return self.selected_week or get_monday()
+        return self.selected_week or current_week()
 
     @cached_property
     def slots(self) -> list[Slot]:
@@ -193,7 +193,7 @@ class Index(LoginRequiredMixin, WeekMixin, TemplateView):
         earlier weeks of it can be reached.
         """
 
-        current = get_monday()
+        current = current_week()
         past = "past" in self.request.GET
         slot_dates = Slot.objects.values_list("date", flat=True).distinct()
         weeks = {get_monday(d) for d in slot_dates}

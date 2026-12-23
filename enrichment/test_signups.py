@@ -19,7 +19,7 @@ from accounts.models import User
 from enrichment import emails
 from enrichment.models import EmailConfig, LocationOverride, Option, Signup, Slot
 from enrichment.slots import GridGenerator
-from enrichment.weeks import get_monday
+from enrichment.weeks import current_week, get_monday
 
 pytestmark = pytest.mark.django_db
 
@@ -553,7 +553,7 @@ def test_student_destinations_use_formal_name(
 def test_menu_counts_unassigned_students(
     data, client, superuser, static_files, signed_up: bool, count: int
 ):
-    monday = get_monday()
+    monday = current_week()
     Slot.objects.all().delete()
     slot = Slot.objects.create(date=monday + timedelta(days=2))
     if signed_up:
@@ -570,7 +570,7 @@ def test_menu_counts_own_unassigned_advisees(
     data, client, static_files, signed_up: bool, count: int
 ):
     Slot.objects.all().delete()
-    slot = Slot.objects.create(date=get_monday() + timedelta(days=2))
+    slot = Slot.objects.create(date=current_week() + timedelta(days=2))
     if signed_up:
         _sign_up(data, slot)
     # Someone with only their advisees skips the menu, so give them a report too

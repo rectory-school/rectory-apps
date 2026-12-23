@@ -11,11 +11,11 @@ import blackbaud.models
 from accounts.models import User
 from enrichment import emails
 from enrichment.models import EmailConfig, Slot
-from enrichment.weeks import get_monday, school_year
+from enrichment.weeks import current_week, get_monday, school_year
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("static_files")]
 
-THIS_WEEK = get_monday()
+THIS_WEEK = current_week()
 NEXT_WEEK = THIS_WEEK + timedelta(weeks=1)
 LAST_WEEK = THIS_WEEK - timedelta(weeks=1)
 
@@ -65,6 +65,19 @@ def reporter(advisor) -> User:
 
     advisor.user_permissions.add(Permission.objects.get(codename="view_reports"))
     return advisor
+
+
+@pytest.mark.parametrize(
+    "today, monday",
+    [
+        (date(2027, 1, 4), date(2027, 1, 4)),  # Monday
+        (date(2027, 1, 8), date(2027, 1, 4)),  # Friday
+        (date(2027, 1, 9), date(2027, 1, 11)),  # Saturday
+        (date(2027, 1, 10), date(2027, 1, 11)),  # Sunday
+    ],
+)
+def test_the_weekend_shows_the_coming_week(today, monday):
+    assert current_week(today) == monday
 
 
 def week_path(name: str, week=None, **kwargs) -> str:
