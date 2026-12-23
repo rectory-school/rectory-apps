@@ -25,7 +25,7 @@ dependencies = [
     "frozendict~=2.4.7",
     "django-node-assets<1.0.0,>=0.9.16",
     "premailer<4.0.0,>=3.10.0",
-    "psycopg>=3.3.4",
+    "psycopg[binary]>=3.3.4",
     "django-bootstrap-breadcrumbs @ git+https://github.com/Hovercross/bootstrap-breadcrumbs.git",
     "loguru>=0.8.0",
     "opentelemetry-sdk>=1.46.2",
