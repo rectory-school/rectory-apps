@@ -1,0 +1,93 @@
+{% extends "enrichment/base.html" %}
+
+{% load django_bootstrap_breadcrumbs bootstrap4 static %}
+
+{% block title %}Bulk assign{% endblock %}
+
+{% block breadcrumbs %}
+    {{ block.super }}
+
+    {% breadcrumb "Bulk assign" "enrichment:assign-bulk" %}
+{% endblock %}
+
+{% block headextra %}
+    {{ block.super }}
+
+    <link href="{% static 'select2/dist/css/select2.min.css' %}" rel="stylesheet" />
+    <script src="{% static 'select2/dist/js/select2.min.js' %}"></script>
+    <script src="{% static 'enrichment/bulk_assign.js' %}"></script>
+{% endblock %}
+
+{% block content %}
+    <h1>Bulk assign</h1>
+
+    <form method="post" id="bulk-assign">
+        {% csrf_token %}
+        {% bootstrap_form form %}
+        <button type="submit" class="btn btn-secondary">Preview</button>
+
+        {% if plan %}
+            <div id="preview" class="mt-4">
+                <h2>Preview: {{ option }}</h2>
+
+                {% if outdated %}
+                    <div class="alert alert-danger" role="alert">
+                        Nothing was saved, because what would change is different from what you last previewed. Check this preview and confirm again.
+                    </div>
+                {% endif %}
+
+                <p>
+                    {{ plan.additions|length }} new,
+                    {{ plan.replacements|length }} replaced,
+                    {{ plan.locks|length }} newly locked,
+                    {{ plan.skipped|length }} skipped.
+                </p>
+
+                {% if plan.replacements %}
+                    <div class="alert alert-warning" role="alert">
+                        <h3 class="alert-heading h5">
+                            {{ plan.replacements|length }} existing assignment{{ plan.replacements|length|pluralize }} will be replaced
+                        </h3>
+                        <table class="table table-sm mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Student</th>
+                                    <th>Currently</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for item in plan.replacements %}
+                                    <tr>
+                                        <td>{{ item.slot.date }}</td>
+                                        <td>{{ item.student.name }}</td>
+                                        <td>{{ item.previous.display }}{% if not item.previous.is_available %} (unavailable){% endif %}</td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% endif %}
+
+                {% for label, items in skipped %}
+                    <details class="mb-2">
+                        <summary>Skipped: {{ label }} ({{ items|length }})</summary>
+                        <ul>
+                            {% for item in items %}
+                                <li>{{ item.slot.date }}: {{ item.student.name }}</li>
+                            {% endfor %}
+                        </ul>
+                    </details>
+                {% endfor %}
+
+                {% if plan.changes %}
+                    <button type="submit" class="btn btn-primary" name="confirm" value="{{ plan.fingerprint }}">
+                        Save {{ plan.changes|length }} assignment{{ plan.changes|length|pluralize }}
+                    </button>
+                {% else %}
+                    <p>There is nothing to save.</p>
+                {% endif %}
+            </div>
+        {% endif %}
+    </form>
+{% endblock %}
