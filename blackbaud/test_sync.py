@@ -27,6 +27,18 @@ def _teacher(name: str, active: bool) -> Teacher:
 
 
 @pytest.mark.django_db
+def test_teacher_group_matches_emails_in_any_case():
+    User = get_user_model()
+    group = Group.objects.create(name="Teachers")
+    user = User.objects.create(email="Current@Example.org")
+
+    _reconcile_teacher_group([_teacher("current", active=True)], group)
+
+    assert list(group.user_set.all()) == [user]
+    assert User.objects.count() == 1
+
+
+@pytest.mark.django_db
 def test_teacher_group_only_has_active_teachers():
     """Departed teachers are removed, and accounts aren't created for them"""
 

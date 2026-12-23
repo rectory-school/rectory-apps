@@ -245,9 +245,9 @@ def _reconcile_teacher_group(
 
     teachers = [obj for obj in teachers if obj.active and _has_valid_email(obj)]
 
-    sis_teachers_by_email = {obj.email: obj for obj in teachers if obj.active}
+    sis_teachers_by_email = {obj.email.lower(): obj for obj in teachers if obj.active}
     users_by_email: dict[str, User] = {
-        obj.email: obj
+        obj.email.lower(): obj
         for obj in UserModel.objects.filter(email__in=sis_teachers_by_email.keys())
     }
 
@@ -256,7 +256,7 @@ def _reconcile_teacher_group(
 
     for email in to_add:
         users_by_email[email] = UserModel.objects.create(
-            email=email,
+            email=sis_teachers_by_email[email].email,
         )
 
     desired_group_users = {

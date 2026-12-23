@@ -117,7 +117,7 @@ class AssignView(LoginRequiredMixin, BaseDateMixin, TemplateView):
     @cached_property
     def students(self) -> list[Student]:
         teachers: set[Teacher] = set(
-            Teacher.objects.filter(active=True, email=self.user.email)
+            Teacher.objects.filter(active=True, email__iexact=self.user.email)
         )
 
         return sorted(
@@ -571,7 +571,7 @@ def _user_can_assign_student(user: User | AnonymousUser, student: Student) -> bo
     if not user.email:
         return False
 
-    teachers = Teacher.objects.filter(email=user.email)
+    teachers = Teacher.objects.filter(email__iexact=user.email)
 
     pairs = get_advisees(teachers, [student])
 
