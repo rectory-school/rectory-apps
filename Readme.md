@@ -67,3 +67,19 @@ This repository is public, so never commit secrets. To add one:
 1. Add it as a GitHub Actions secret.
 2. Pass it to the `deploy` job's `env` in `.github/workflows/deploy.yml`.
 3. Reference it as `${NAME}` in `.do/app.yaml`, with `type: SECRET`.
+
+## Admin access
+
+The Django admin is patched so that the `accounts.admin_login` permission ("Can log into admin site") lets a user in, as `is_staff` does.
+
+**Why:** `is_staff` is a flag on each user, so a group can't grant it. A permission can be given to a group, which makes admin access part of the role.
+
+**How:** [`core/urls.py`](core/urls.py) replaces `admin.site.has_permission` with `patched_has_permission` from [`accounts/admin_staff_monkeypatch.py`](accounts/admin_staff_monkeypatch.py). The navigation bar and the `has_admin_access` template variable call the same function, so use it for any new "can this user reach the admin?" check.
+
+**Limits:**
+
+- It only gets a user into the admin. What they can see and change there still depends on their model permissions.
+- Code that checks `is_staff` directly ignores the permission. That includes Django's `staff_member_required` decorator and hijack's default rule for who can impersonate users.
+- Django's admin login form also requires `is_staff`. It isn't used here, because `core/urls.py` sends `/admin/login/` to the app's own login page.
+
+The original reason for patching, rather than using a custom `AdminSite` subclass, was that admin autodiscovery didn't work with one. Django supports this through [`AdminConfig.default_site`](https://docs.djangoproject.com/en/5.2/ref/contrib/admin/#overriding-the-default-admin-site), which would be the way to replace the patch.
