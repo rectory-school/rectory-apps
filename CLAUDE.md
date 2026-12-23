@@ -59,7 +59,7 @@ Other management commands: `make_sample_emails` (renders every enrichment email,
 
 "Advisory" is not a SIS concept. Staff mark courses (`AdvisoryCourse`) and schools (`AdvisorySchool`) in the admin, and `blackbaud/advising.py:get_advisees` derives advisor/advisee pairs from them.
 
-SIS records link to logins only by email: `AcademicRequestMiddleware` sets `request.student` and `request.teacher` that way. If `SyncConfig.teacher_group` is set, the sync creates users for active teachers and makes the group exactly those users.
+SIS records link to logins only by email. If `SyncConfig.teacher_group` is set, the sync creates users for active teachers and makes the group exactly those users.
 
 ### Enrichment
 

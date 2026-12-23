@@ -156,7 +156,6 @@ MIDDLEWARE = [
     "hijack.middleware.HijackUserMiddleware",
     "core.middleware.LogContextMiddleware",
     "simple_history.middleware.HistoryRequestMiddleware",
-    "blackbaud.middleware.AcademicRequestMiddleware",
 ]
 
 if DEBUG:
