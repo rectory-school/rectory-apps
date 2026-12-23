@@ -28,6 +28,7 @@ jobs:
       MAILGUN_API_KEY: ${{ secrets.MAILGUN_API_KEY }}
       BLACKBAUD_OAUTH_SECRET: ${{ secrets.BLACKBAUD_OAUTH_SECRET }}
       BLACKBAUD_OAUTH_KEY: ${{ secrets.BLACKBAUD_OAUTH_KEY }}
+      DASH0_TOKEN: ${{ secrets.DASH0_TOKEN }}
     steps:
       - uses: actions/checkout@v7
       - id: image

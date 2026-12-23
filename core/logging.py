@@ -14,14 +14,19 @@ LOG_LEVEL defaults to "INFO".
 
 The sink doesn't use enqueue=True: each process writes to stdout itself, and
 there is no sink shared between threads of control that Loguru needs to queue.
+
+When telemetry is on, log lines are also sent over OTLP. See core/telemetry.py.
 """
 
 import logging
 import sys
 
 import environ
+from django.http import HttpRequest
 from gunicorn.glogging import Logger
 from loguru import logger
+
+from core import telemetry
 
 env = environ.Env()
 
@@ -52,9 +57,16 @@ class InterceptHandler(logging.Handler):
             frame = frame.f_back
             depth += 1
 
+        message = record.getMessage()
+
+        # Django puts the path in messages such as "Not Found: /path"
+        request = getattr(record, "request", None)
+        if isinstance(request, HttpRequest) and telemetry.has_secret_path(request):
+            message = message.replace(request.path, telemetry.REDACTED)
+
         logger.patch(lambda r: r.update(name=record.name)).opt(
             depth=depth, exception=record.exc_info
-        ).log(level, record.getMessage())
+        ).log(level, message)
 
 
 def _write(message: str):
@@ -107,6 +119,7 @@ def configure_logging():
     local = debug and not env.bool("HOSTED_ENVIRONMENT", default=False)
 
     logger.remove()
+    logger.configure(patcher=telemetry.add_trace_ids)
 
     if log_format == "json":
         logger.add(
@@ -126,6 +139,8 @@ def configure_logging():
             backtrace=local,
             diagnose=local,
         )
+
+    telemetry.add_log_sink(log_level())
 
     # Without these, warnings and crashes are printed to stderr as plain text
     logging.captureWarnings(True)

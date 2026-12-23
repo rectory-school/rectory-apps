@@ -13,6 +13,20 @@ domains:
   type: PRIMARY
   zone: apps.rectoryschool.org
 envs:
+# Telemetry goes to Dash0. See core/telemetry.py.
+- key: OTEL_EXPORTER_OTLP_ENDPOINT
+  scope: RUN_AND_BUILD_TIME
+  value: https://ingress.us-west-2.aws.dash0.com
+- key: OTEL_EXPORTER_OTLP_HEADERS
+  scope: RUN_AND_BUILD_TIME
+  type: SECRET
+  value: 'Authorization=Bearer%20${DASH0_TOKEN},Dash0-Dataset=default'
+- key: OTEL_SERVICE_NAME
+  scope: RUN_AND_BUILD_TIME
+  value: rectory-apps
+- key: OTEL_RESOURCE_ATTRIBUTES
+  scope: RUN_AND_BUILD_TIME
+  value: 'deployment.environment.name=production,service.version=${GITHUB_SHA}'
 - key: SECRET_KEY
   scope: RUN_AND_BUILD_TIME
   type: SECRET
