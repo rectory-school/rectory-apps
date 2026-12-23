@@ -161,6 +161,12 @@ services:
   - key: SECURE_HSTS_SECONDS
     scope: RUN_AND_BUILD_TIME
     value: '3600'
+  - key: GUNICORN_WORKERS
+    scope: RUN_TIME
+    value: '2'
+  - key: GUNICORN_THREADS
+    scope: RUN_TIME
+    value: '2'
   health_check:
     http_path: /aliveness_check
   http_port: 8000
