@@ -124,13 +124,11 @@ INSTALLED_APPS = [
     "adminsortable2",
     "django_safemigrate",
     "django_linear_migrations",
-    "bootstrap4",
     "django_bootstrap_breadcrumbs",
     "solo",
     "simple_history",
     "hijack",
     "hijack.contrib.admin",
-    "django_node_assets",
 ]
 
 LOCAL_APPS = [
@@ -240,12 +238,6 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 MEDIA_ROOT = BASE_DIR / "scratch" / "media"
 MEDIA_URL = env.str("MEDIA_URL", "/media/")
 
-STATICFILES_FINDERS = [
-    "django.contrib.staticfiles.finders.FileSystemFinder",
-    "django.contrib.staticfiles.finders.AppDirectoriesFinder",
-    "core.node_module_finder.NodeModulesFinder",
-]
-
 STATIC_ROOT = BASE_DIR / "scratch" / "static"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 
@@ -284,8 +276,5 @@ LOGGING = {
         "django.server": {"handlers": [], "level": "NOTSET", "propagate": True},
     },
 }
-
-NODE_PACKAGE_JSON = BASE_DIR / "package.json"
-NODE_MODULES_ROOT = BASE_DIR / "node_modules"
 
 SECURE_CROSS_ORIGIN_OPENER_POLICY = "same-origin-allow-popups"

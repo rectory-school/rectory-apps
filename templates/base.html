@@ -1,4 +1,4 @@
-{% load static bootstrap4 django_bootstrap_breadcrumbs %}
+{% load static django_bootstrap_breadcrumbs %}
 {% block breadcrumbs %}
       {% clear_breadcrumbs %}
       {% breadcrumb "Home" 'home' %}
@@ -14,7 +14,7 @@
             <!-- Required meta tags -->
             <meta charset="utf-8">
             <meta name="viewport"
-                  content="width=device-width, initial-scale=1, shrink-to-fit=no">
+                  content="width=device-width, initial-scale=1">
             <link rel="apple-touch-icon"
                   sizes="180x180"
                   href="{% static 'img/icons/apple-touch-icon.png' %}">
@@ -39,14 +39,9 @@
             <meta name="theme-color" content="#ffffff">
             <meta name="referrer" content="strict-origin-when-cross-origin">
             <script src="https://accounts.google.com/gsi/client" async defer></script>
-            <link href="{% static 'bootstrap/dist/css/bootstrap.min.css' %}"
-                  rel="stylesheet"
-                  type="text/css">
-            <script src="{% static 'jquery/dist/jquery.min.js' %}"></script>
-            <script src="{% static 'bootstrap/dist/js/bootstrap.bundle.min.js' %}"></script>
             <link rel="stylesheet" href="{% static 'css/base.css' %}">
             {{ csrf_token | stringformat:"s" | json_script:"csrf-token" }}
-            <script src="{% static 'js/base.js' %}"></script>
+            <script src="{% static 'js/base.js' %}" defer></script>
             {% block headextra %}{% endblock %}
       </head>
       <body>
@@ -55,12 +50,14 @@
             {% if request.user.is_hijacked %}
                   <div class="alert alert-warning">You are working on behalf of {{ request.user }}</div>
             {% endif %}
-            <div class="container main">
-                  {% render_breadcrumbs "django_bootstrap_breadcrumbs/bootstrap4.html" %}
-                  {% bootstrap_messages %}
+            <main>
+                  {% render_breadcrumbs "breadcrumbs.html" %}
+                  {% for message in messages %}
+                        <div class="alert alert-{{ message.level_tag }}" role="alert">{{ message }}</div>
+                  {% endfor %}
                   {% block content %}
                   {% endblock content %}
-            </div>
+            </main>
             <div id="g_id_onload"
                  data-client_id="{{ google_oauth_client_id }}"
                  data-context="signin"
@@ -70,6 +67,6 @@
                  {% if disable_auto_login %}data-auto_prompt="false"{% endif %}
                  data-login_uri="{{ google_login_url }}?{{ redirect_field_name }}={{ google_redirect_to }}"
                  data-csrfmiddlewaretoken="{{ csrf_token }}"
-                 {% if not disable_auto_login %}data-from_auto="true"{% endif %}>
+                 {% if not disable_auto_login %}data-from_auto="true"{% endif %}></div>
             </body>
       </html>

@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Internal applications for Rectory School (Django 5.2, Python 3.14, Bootstrap 4). This repository is public: never commit secrets or real student or staff data.
+Internal applications for Rectory School (Django 5.2, Python 3.14). This repository is public: never commit secrets or real student or staff data.
 
 ## Working agreements
 
@@ -14,11 +14,10 @@ Internal applications for Rectory School (Django 5.2, Python 3.14, Bootstrap 4).
 
 ## Commands
 
-Python dependencies are managed with `uv`, front-end libraries with `yarn`.
+Python dependencies are managed with `uv`. Third-party front-end libraries are committed under `static/vendor/`, each with a README saying how to update it.
 
 ```sh
 uv sync                          # includes dev dependencies
-yarn install --frozen-lockfile   # needed for collectstatic, and so for tests using `static_files`
 
 uv run python manage.py migrate  # SQLite (db.sqlite3) unless DATABASE_URL is set
 uv run python manage.py createsuperuser

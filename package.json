@@ -1,8 +1,0 @@
-{
-  "name": "rectory-apps",
-  "dependencies": {
-    "bootstrap": "~4.6.2",
-    "jquery": "~3.5.1"
-  },
-  "license": "MIT"
-}

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load bootstrap4 static django_bootstrap_breadcrumbs %}
+{% load static django_bootstrap_breadcrumbs %}
 {% block title %}
     Log in
 {% endblock title %}
@@ -18,22 +18,18 @@
     {% else %}
         {% if user.is_authenticated %}<p>You are logged in as {{ request.user }}</p>{% endif %}
     {% endif %}
-    <div class="row">
-        <div class="col-12">
-            <div class="g_id_signin"
-                 data-type="standard"
-                 data-shape="rectangular"
-                 data-theme="filled_blue"
-                 data-text="signin_with"
-                 data-size="large"
-                 data-logo_alignment="left"></div>
-        </div>
+    <div class="signin">
+        <div class="g_id_signin"
+             data-type="standard"
+             data-shape="rectangular"
+             data-theme="filled_blue"
+             data-text="signin_with"
+             data-size="large"
+             data-logo_alignment="left"></div>
     </div>
-    <div class="row">
-        <div class="col-12">
-            <a href="{% url 'accounts:login-native' %}{% if next %}?{{ redirect_field_name }}={{ next }}{% endif %}">
-                Administrative Login (use only as directed)
-            </a>
-        </div>
-    </div>
+    <p>
+        <a href="{% url 'accounts:login-native' %}{% if next %}?{{ redirect_field_name }}={{ next }}{% endif %}">
+            Administrative Login (use only as directed)
+        </a>
+    </p>
 {% endblock content %}

@@ -18,8 +18,6 @@ jobs:
       - uses: astral-sh/setup-uv@v10.0.1
         with:
           version: "0.12.5"
-      - name: Install frontend dependencies
-        run: yarn install --frozen-lockfile
       # Each check runs even if an earlier one failed, so one push shows them all
       - name: Check formatting
         if: ${{ !cancelled() }}
