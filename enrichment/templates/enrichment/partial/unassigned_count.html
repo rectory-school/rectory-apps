@@ -1,0 +1,7 @@
+{% if count is None %}
+    <p class="card-count">Nothing scheduled this week</p>
+{% else %}
+    <p class="card-count{% if count %} card-count-alert{% endif %}">
+        <strong>{{ count }}</strong> student{{ count|pluralize }} unassigned this week
+    </p>
+{% endif %}

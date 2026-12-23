@@ -21,7 +21,7 @@ from pydantic import BaseModel, ValidationError, field_validator
 
 import accounts.models
 from accounts.models import User
-from blackbaud.advising import get_advisees, is_advisor
+from blackbaud.advising import get_advisees
 from blackbaud.models import AdvisoryCourse, AdvisorySchool, Student, Teacher
 from enrichment.bulk import BulkAssignment, Outcome
 from enrichment.forms import BulkAssignForm
@@ -33,6 +33,35 @@ from enrichment.slots import (
     SlotID,
     StudentID,
 )
+
+
+def _own_advisees(user: User) -> set[Student]:
+    """The advisees of the teacher with this user's email"""
+
+    teachers = Teacher.objects.filter(active=True, email__iexact=user.email)
+    return {pair.student for pair in get_advisees(set(teachers))}
+
+
+def _week_slots(base_date: date) -> list[Slot]:
+    return sorted(
+        Slot.objects.filter(
+            date__gte=base_date, date__lt=(base_date + timedelta(days=7))
+        ),
+        key=lambda slot: slot.date,
+    )
+
+
+def _unassigned(user: User, slots: list[Slot], students: list[Student]) -> set[int]:
+    """IDs of the students who still need to be assigned on any of the slots"""
+
+    # A student whose option is no longer available still needs to be assigned
+    grid = GridGenerator(user, slots, students)
+
+    return {
+        student.id
+        for unassigned in grid.unassigned_by_slot.values()
+        for student in unassigned
+    }
 
 
 class BaseDateMixin(View):
@@ -47,14 +76,7 @@ class BaseDateMixin(View):
 
     @cached_property
     def slots(self) -> list[Slot]:
-        base_date = self.get_base_date()
-
-        return sorted(
-            Slot.objects.filter(
-                date__gte=base_date, date__lt=(base_date + timedelta(days=7))
-            ),
-            key=lambda slot: slot.date,
-        )
+        return _week_slots(self.get_base_date())
 
 
 class AssignAllPermissionRequired(PermissionRequiredMixin):
@@ -94,10 +116,10 @@ class Index(LoginRequiredMixin, TemplateView):
     )
 
     @cached_property
-    def is_advisor(self) -> bool:
+    def own_advisees(self) -> set[Student]:
         user = self.request.user
         assert isinstance(user, User)
-        return is_advisor(user)
+        return _own_advisees(user)
 
     @cached_property
     def has_menu_permission(self) -> bool:
@@ -105,10 +127,35 @@ class Index(LoginRequiredMixin, TemplateView):
 
     def get(self, request: HttpRequest, *args: Any, **kwargs: Any) -> HttpResponse:
         # A menu with only one link on it isn't worth stopping at
-        if not self.has_menu_permission and self.is_advisor:
+        if not self.has_menu_permission and self.own_advisees:
             return HttpResponseRedirect(reverse("enrichment:assign"))
 
         return super().get(request, *args, **kwargs)
+
+    def get_counts(self) -> dict[str, Any]:
+        """Unassigned students this week, for the parts of the menu this user sees"""
+
+        user = self.request.user
+        assert isinstance(user, User)
+
+        # None where there's nothing scheduled to be unassigned from
+        counts: dict[str, Any] = {
+            "own_unassigned_count": None,
+            "unassigned_count": None,
+        }
+
+        if not (slots := _week_slots(get_monday())):
+            return counts
+
+        if self.own_advisees:
+            students = list(self.own_advisees)
+            counts["own_unassigned_count"] = len(_unassigned(user, slots, students))
+
+        if user.has_perm("enrichment.assign_all_advisees"):
+            students = list({p.student for p in get_advisees()})
+            counts["unassigned_count"] = len(_unassigned(user, slots, students))
+
+        return counts
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         active_advisory_courses = AdvisoryCourse.objects.filter(course__active=True)
@@ -117,8 +164,9 @@ class Index(LoginRequiredMixin, TemplateView):
         return {
             "active_advisory_courses": active_advisory_courses.exists(),
             "active_advisory_schools": active_advisory_schools.exists(),
-            "is_advisor": self.is_advisor,
+            "is_advisor": bool(self.own_advisees),
             "has_menu_permission": self.has_menu_permission,
+            **self.get_counts(),
             **super().get_context_data(**kwargs),
         }
 
@@ -142,12 +190,8 @@ class AssignView(LoginRequiredMixin, BaseDateMixin, TemplateView):
 
     @cached_property
     def students(self) -> list[Student]:
-        teachers: set[Teacher] = set(
-            Teacher.objects.filter(active=True, email__iexact=self.user.email)
-        )
-
         return sorted(
-            {p.student for p in get_advisees(teachers)},
+            _own_advisees(self.user),
             key=lambda student: (
                 student.family_name,
                 student.nickname,
@@ -250,13 +294,7 @@ class AssignUnassignedView(AssignAllView):
     def students(self) -> list[Student]:
         students = super().students
 
-        # A student whose option is no longer available still needs to be assigned
-        grid = GridGenerator(self.user, self.slots, students)
-        unassigned_ids = {
-            student.id
-            for unassigned in grid.unassigned_by_slot.values()
-            for student in unassigned
-        }
+        unassigned_ids = _unassigned(self.user, self.slots, students)
 
         return [obj for obj in students if obj.pk in unassigned_ids]
 
