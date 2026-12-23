@@ -25,7 +25,6 @@ import accounts.urls
 import accounts.views
 import blackbaud.urls
 import enrichment.urls
-from accounts.admin_staff_monkeypatch import patched_has_permission
 
 urlpatterns = [
     path("", TemplateView.as_view(template_name="home.html"), name="home"),
@@ -45,6 +44,3 @@ if settings.DEBUG:
         settings.MEDIA_URL, document_root=settings.MEDIA_ROOT
     )
     urlpatterns.append(path("__debug__/", include(debug_toolbar.urls)))
-
-# This is bad. Do not do this. See the comments in the file with the patch to know why this is done
-admin.site.has_permission = patched_has_permission  # type: ignore[method-assign]

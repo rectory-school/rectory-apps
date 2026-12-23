@@ -68,11 +68,6 @@ class User(AbstractUser):
 
     objects: ClassVar[UserManager] = UserManager()  # type: ignore[assignment]
 
-    class Meta:
-        """User metadata"""
-
-        permissions = (("admin_login", "Can log into admin site"),)
-
     def __str__(self) -> str:
         if self.first_name and self.last_name:
             return f"{self.first_name} {self.last_name}"

@@ -27,6 +27,7 @@ def static_files_context():
 def superuser() -> User:
     user = User()
     user.email = f"{uuid.uuid4().hex}@example.org"
+    user.is_staff = True
     user.is_superuser = True
     user.save()
 

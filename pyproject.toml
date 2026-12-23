@@ -54,6 +54,7 @@ warn_unused_ignores = true
 [[tool.mypy.overrides]]
 module = [
     "*.migrations.*",
+    "accounts.test_migrations",
     "accounts.view_tests",
     "blackbaud.test_advising",
     "blackbaud.test_sis_sync_command",

@@ -79,7 +79,7 @@ In production, logs, traces and metrics also go to Dash0 (`core/telemetry.py`). 
 
 ### Permissions and admin
 
-Most management happens in the Django admin. `core/urls.py` monkeypatches `admin.site.has_permission` so that `accounts.admin_login` grants access as `is_staff` does, and routes admin login to the app's own login page. Custom admin actions must declare `permissions=["change"]`; add new ones to `core/test_admin_actions.py`.
+Most management happens in the Django admin. Admin access needs `is_staff`, superusers included, and `core/urls.py` routes admin login to the app's own login page. Custom admin actions must declare `permissions=["change"]`; add new ones to `core/test_admin_actions.py`.
 
 ## Migrations and deployment
 
