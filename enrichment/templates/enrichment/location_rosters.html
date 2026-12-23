@@ -1,12 +1,15 @@
 {% extends "base.html" %}
 
+{% load enrichment_weeks %}
+
 {% block title %}Location rosters{% endblock %}
 
 {% block content %}
     <h1>Location rosters</h1>
+    <p><a href="{% home_url %}">Week of {{ week_of }}</a></p>
     <p>
         <a class="btn btn-secondary"
-           href="{% url 'enrichment:location-rosters-export' %}?date={{ week_of }}">Export to Excel</a>
+           href="{% week_url 'enrichment:location-rosters-export' %}">Export to Excel</a>
     </p>
 
     {% for slot, options, unassigned in by_option %}

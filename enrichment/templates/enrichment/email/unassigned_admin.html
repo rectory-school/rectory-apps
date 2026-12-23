@@ -21,7 +21,7 @@
           {% if count > 0 %}
             <tr>
               <td class="content-block">
-                <a href="{{base_url}}{% url 'enrichment:assign-unassigned' %}" class="btn-primary">Assign unassigned students</a>
+                <a href="{{base_url}}{% url 'enrichment:assign-unassigned' week=week %}" class="btn-primary">Assign unassigned students</a>
               </td>
             </tr>
           {% endif %}

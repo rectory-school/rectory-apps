@@ -1,5 +1,7 @@
 {% extends "base.html" %}
 
+{% load enrichment_weeks %}
+
 {% load static %}
 
 {% block headextra %}
@@ -10,6 +12,7 @@
 {% block content %}
     {% include "enrichment/partial/icons.html" %}
     <h1>{{ title }}</h1>
+    <h2><a href="{% home_url %}">From the week of {{ week_of }}</a></h2>
     <table class="table slot-grid-table">
         <thead>
             <tr>

@@ -1,57 +1,57 @@
 """URLs for enrichment system"""
 
-from django.urls import path
+from django.urls import URLPattern, path
+from django.views import View
 from django.views.generic import RedirectView
 
 from . import views
 
 app_name = "enrichment"
+
+
+def weekly(route: str, view: type[View], name: str) -> list[URLPattern]:
+    """A page for the current week, and its twin for the week in the URL"""
+
+    as_view = view.as_view()
+
+    return [
+        path(route, as_view, name=name),
+        path(f"{route}<week:week>/", as_view, name=name),
+    ]
+
+
 urlpatterns = [
     # The menu moved to the home page
     path("", RedirectView.as_view(pattern_name="home", permanent=True)),
-    path(
-        "reports/students/",
-        views.StudentDestinationsView.as_view(),
-        name="student-destinations",
-    ),
-    path(
-        "reports/locations/",
-        views.LocationRostersView.as_view(),
-        name="location-rosters",
-    ),
-    path(
+    *weekly("reports/students/", views.StudentDestinationsView, "student-destinations"),
+    *weekly("reports/locations/", views.LocationRostersView, "location-rosters"),
+    *weekly(
         "reports/locations/export/",
-        views.LocationRostersExportView.as_view(),
-        name="location-rosters-export",
+        views.LocationRostersExportView,
+        "location-rosters-export",
     ),
     # The one weekly report was split in two
     path(
         "reports/weekly/",
         RedirectView.as_view(
-            pattern_name="enrichment:student-destinations",
-            permanent=True,
-            query_string=True,
+            pattern_name="enrichment:student-destinations", permanent=True
         ),
     ),
-    path("assign/", views.AssignView.as_view(), name="assign"),
-    path("assign/all/", views.AssignAllView.as_view(), name="assign-all"),
+    *weekly("assign/", views.AssignView, "assign"),
+    *weekly("assign/all/", views.AssignAllView, "assign-all"),
     path("assign/bulk/", views.BulkAssignView.as_view(), name="assign-bulk"),
-    path("advisees/", views.AdviseeListView.as_view(), name="advisee-list"),
-    path("advisors/", views.AdvisorListView.as_view(), name="advisor-list"),
-    path(
-        "assign/unassigned/",
-        views.AssignUnassignedView.as_view(),
-        name="assign-unassigned",
-    ),
-    path(
+    *weekly("advisees/", views.AdviseeListView, "advisee-list"),
+    *weekly("advisors/", views.AdvisorListView, "advisor-list"),
+    *weekly("assign/unassigned/", views.AssignUnassignedView, "assign-unassigned"),
+    *weekly(
         "assign/student/<int:student_id>/",
-        views.AssignByStudentView.as_view(),
-        name="assign-student",
+        views.AssignByStudentView,
+        "assign-student",
     ),
-    path(
+    *weekly(
         "assign/for_advisor/<int:teacher_id>/",
-        views.AssignForAdvisorView.as_view(),
-        name="assign-for-teacher",
+        views.AssignForAdvisorView,
+        "assign-for-teacher",
     ),
     path("assign/save/", views.assign, name="assign-save"),
 ]

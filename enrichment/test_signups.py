@@ -19,7 +19,7 @@ from accounts.models import User
 from enrichment import emails
 from enrichment.models import EmailConfig, LocationOverride, Option, Signup, Slot
 from enrichment.slots import GridGenerator
-from enrichment.views import get_monday
+from enrichment.weeks import get_monday
 
 pytestmark = pytest.mark.django_db
 
@@ -294,11 +294,11 @@ def test_location_rosters_unavailable_signup(unavailable, client, superuser):
     assert [student.name for student in unassigned] == ["Jimmy Neutron"]
 
 
-def test_weekly_report_url_redirects_with_its_date(client):
-    response = client.get("/enrichment/reports/weekly/?date=2026-01-05")
+def test_weekly_report_url_redirects(client):
+    response = client.get("/enrichment/reports/weekly/")
 
     assert response.status_code == 301
-    assert response.url == "/enrichment/reports/students/?date=2026-01-05"
+    assert response.url == "/enrichment/reports/students/"
 
 
 @pytest.mark.usefixtures("static_files")
@@ -371,7 +371,7 @@ def test_advisor_can_replace_locked_signup_only_if_unavailable(data, client, loc
 
     data.option.not_available_on.add(data.first_slot)
     response = client.get(
-        reverse("enrichment:assign"), {"date": data.first_slot.date.isoformat()}
+        reverse("enrichment:assign", kwargs={"week": get_monday(data.first_slot.date)})
     )
     grid = response.context["grid"]
     assert grid.rows[0].slots[0].editable
@@ -415,8 +415,8 @@ def test_warning_when_option_with_signup_is_excluded(data, client, superuser):
     (warning,) = _save_option(data, client, not_available_on=[data.first_slot.pk])
     day = data.first_slot.date
     monday = day - timedelta(days=day.weekday())
-    url = reverse("enrichment:assign-unassigned")
-    assert f'href="{url}?date={monday.isoformat()}"' in warning
+    url = reverse("enrichment:assign-unassigned", kwargs={"week": monday})
+    assert f'href="{url}"' in warning
     assert "1 student<" in warning
     assert Signup.objects.count() == 1
 
@@ -592,7 +592,7 @@ def test_menu_does_not_count_a_week_without_slots(
 
     content = client.get("/").content.decode()
 
-    assert "Nothing scheduled this week" in content
+    assert "Nothing scheduled" in content
 
 
 @pytest.mark.usefixtures("static_files")

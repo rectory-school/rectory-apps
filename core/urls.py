@@ -33,6 +33,7 @@ advisee_report = RedirectView.as_view(
 
 urlpatterns = [
     path("", enrichment.views.Index.as_view(), name="home"),
+    path("week/<week:week>/", enrichment.views.Index.as_view(), name="home"),
     path("accounts/", include(accounts.urls)),
     # I want admin to use my login page - intercept it's call
     path("admin/login/", accounts.views.SocialLoginView.as_view()),
