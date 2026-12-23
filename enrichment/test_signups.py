@@ -172,6 +172,24 @@ def test_assign_rejects_option_exclusive_to_another_slot(data, client, superuser
     assert assign(data.first_slot) == {"success": True}
 
 
+def test_assign_when_logged_out(data, client):
+    """The grid needs to be told, rather than redirected to the login page"""
+
+    response = client.post(
+        reverse("enrichment:assign-save"),
+        {
+            "slot_id": data.first_slot.pk,
+            "student_id": data.student.pk,
+            "option_id": data.option.pk,
+        },
+        content_type="application/json",
+    )
+
+    assert response.status_code == 401
+    assert response.json() == {"success": False, "code": "not-logged-in"}
+    assert not Signup.objects.exists()
+
+
 @pytest.fixture()
 def unavailable(data) -> SimpleNamespace:
     """The data with the student signed up for an option that was then excluded"""
