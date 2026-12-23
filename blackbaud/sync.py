@@ -10,6 +10,8 @@ import django.contrib.auth.models
 import requests
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
 from django.db import transaction
 from django.utils import timezone
 from django.utils.dateparse import parse_date
@@ -215,12 +217,24 @@ def _sync(config: models.SyncConfig) -> None:
     logger.info("Blackbaud sync finished")
 
 
+def _has_valid_email(teacher: models.Teacher) -> bool:
+    try:
+        validate_email(teacher.email)
+    except ValidationError:
+        logger.bind(teacher_id=teacher.pk).warning("Teacher has no valid email")
+        return False
+
+    return True
+
+
 @traced
 def _reconcile_teacher_group(
     teachers: Iterable[models.Teacher],
     group: django.contrib.auth.models.Group,
 ) -> None:
-    """Make the group's members exactly the active teachers"""
+    """Make the group's members exactly the active teachers with a valid email"""
+
+    teachers = [obj for obj in teachers if obj.active and _has_valid_email(obj)]
 
     sis_teachers_by_email = {obj.email: obj for obj in teachers if obj.active}
     users_by_email: dict[str, User] = {

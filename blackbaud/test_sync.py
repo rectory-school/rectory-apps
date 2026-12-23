@@ -45,3 +45,25 @@ def test_teacher_group_only_has_active_teachers():
 
     assert [user.email for user in group.user_set.all()] == ["current@example.org"]
     assert not User.objects.filter(email="departed-no-account@example.org").exists()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("email", ["", " ", "none", "pat@", "pat smith@example.org"])
+def test_teachers_without_a_valid_email_get_no_account(email: str):
+    """They don't stop the other teachers from getting theirs"""
+
+    User = get_user_model()
+    group = Group.objects.create(name="Teachers")
+    # Made by an earlier sync, before emails were checked
+    User.objects.create(email=email).groups.add(group)
+    invalid = _teacher("invalid", active=True)
+    invalid.email = email
+
+    _reconcile_teacher_group([invalid, _teacher("current", active=True)], group)
+
+    assert [user.email for user in group.user_set.all()] == ["current@example.org"]
+
+    User.objects.filter(email=email).delete()
+    _reconcile_teacher_group([invalid], group)
+
+    assert not User.objects.filter(email=email).exists()
