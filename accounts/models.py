@@ -1,8 +1,5 @@
 """Models for accounts"""
 
-from secrets import choice
-from string import ascii_letters, digits
-
 from django.contrib.auth.models import AbstractUser, BaseUserManager
 from django.db import models
 from django.utils.translation import gettext_lazy as _
@@ -72,9 +69,3 @@ class User(AbstractUser):
             return f"{self.first_name} {self.last_name}"
 
         return self.email
-
-
-def _random_code() -> str:
-    """Unused, but the migration that created TemporaryLoginCode imports it"""
-
-    return "".join(choice(ascii_letters + digits) for _ in range(48))
