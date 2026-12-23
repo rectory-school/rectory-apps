@@ -76,7 +76,7 @@ Migrations run before the deploy unless they are marked `Safe.after_deploy()`, s
 
 ### Configuration
 
-Environment variables are set in `.do/app.yaml` and read in [`core/settings.py`](core/settings.py). Changes made in the DigitalOcean control panel are overwritten by the next deploy.
+Environment variables are set in `.do/app.yaml` and declared in [`core/env.py`](core/env.py). An empty variable counts as unset, and a value that can't be read, such as `ture` for a boolean, stops the app from starting. Changes made in the DigitalOcean control panel are overwritten by the next deploy.
 
 `LOG_FORMAT` (`json` or `console`) and `LOG_LEVEL` control logging, which [`core/logging.py`](core/logging.py) describes along with the conventions for log calls.
 

@@ -23,17 +23,15 @@ import sys
 from types import FrameType, TracebackType
 from typing import TYPE_CHECKING
 
-import environ
 from gunicorn.config import Config
 from gunicorn.glogging import Logger
 from loguru import logger
 
 from core import telemetry
+from core.env import LoggingEnvironment
 
 if TYPE_CHECKING:
     from loguru import Record
-
-env = environ.Env()
 
 
 class InterceptHandler(logging.Handler):
@@ -105,7 +103,7 @@ def _log_uncaught(
 def log_level() -> int:
     """LOG_LEVEL as a number, since the two libraries don't share all the names"""
 
-    name = env.str("LOG_LEVEL", default="INFO").upper()
+    name = LoggingEnvironment().LOG_LEVEL.upper()
 
     try:
         return logger.level({"WARN": "WARNING", "FATAL": "CRITICAL"}.get(name, name)).no
@@ -116,15 +114,15 @@ def log_level() -> int:
 def configure_logging() -> None:
     """Set up the Loguru sink. This doesn't need Django to be set up."""
 
-    debug = env.bool("DEBUG", default=False)
-    log_format = env.str("LOG_FORMAT", default="console" if debug else "json")
+    env = LoggingEnvironment()
+    log_format = env.LOG_FORMAT or ("console" if env.DEBUG else "json")
 
     if log_format not in ("json", "console"):
         raise ValueError(f"LOG_FORMAT must be json or console, not {log_format!r}")
 
     # Tracebacks with variable values could include student data or secrets,
     # so they are only for local development
-    local = debug and not env.bool("HOSTED_ENVIRONMENT", default=False)
+    local = env.DEBUG and not env.HOSTED_ENVIRONMENT
 
     logger.remove()
     logger.configure(patcher=telemetry.add_trace_ids)

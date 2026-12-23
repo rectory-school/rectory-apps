@@ -8,7 +8,6 @@ readme = "README.md"
 license = { text = "MIT" }
 dependencies = [
     "django~=5.2.17",
-    "django-environ~=0.14.0",
     "whitenoise~=6.12.0",
     "gunicorn~=26.1.0",
     "django-safemigrate~=6.0",
@@ -33,6 +32,8 @@ dependencies = [
     "opentelemetry-instrumentation-system-metrics>=0.67b2",
     "django-linear-migrations~=2.19",
     "openpyxl~=3.1.5",
+    "pydantic-settings~=2.16.4",
+    "dj-database-url~=3.2.0",
 ]
 
 [tool.django-stubs]
@@ -63,6 +64,7 @@ module = [
     "blackbaud.test_sync_enrollments",
     "conftest",
     "core.test_admin_actions",
+    "core.test_env",
     "core.test_gunicorn_conf",
     "core.test_home",
     "core.test_logging",
@@ -85,7 +87,6 @@ disallow_incomplete_defs = false
 [[tool.mypy.overrides]]
 module = [
     "django_safemigrate.*",
-    "environ.*",
     "hijack.*",
     "premailer.*",
     "simple_history.*",
