@@ -277,3 +277,37 @@ def test_no_dates():
     student = Student.objects.create(sis_id=uuid4().hex, active=True)
 
     assert teachers_for_students([student], set()) == {}
+
+
+@pytest.mark.django_db
+def test_student_and_teacher_have_to_overlap():
+    school = School.objects.create(sis_id=uuid4().hex, name="School", active=True)
+    course = Course.objects.create(sis_id=uuid4().hex, title="Math", active=True)
+    section = Class.objects.create(
+        sis_id=uuid4().hex, course=course, school=school, active=True
+    )
+    student = Student.objects.create(sis_id=uuid4().hex, active=True)
+    teacher = Teacher.objects.create(sis_id=uuid4().hex, active=True)
+    first, last = date(2022, 3, 1), date(2022, 3, 31)
+    common = {"section": section, "school": school, "active": True}
+
+    # Both are in the section within the range of the dates, but never together
+    StudentEnrollment.objects.create(
+        sis_id=uuid4().hex,
+        student=student,
+        begin_date=first,
+        end_date=first,
+        **common,
+    )
+    TeacherEnrollment.objects.create(
+        sis_id=uuid4().hex,
+        teacher=teacher,
+        begin_date=last,
+        end_date=last,
+        **common,
+    )
+
+    assert teachers_for_students([student], {first, last}) == {
+        (student, first): set(),
+        (student, last): set(),
+    }
