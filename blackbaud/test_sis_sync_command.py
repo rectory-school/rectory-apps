@@ -34,6 +34,8 @@ class EmptySchool(BaseHTTPRequestHandler):
     """Answers like Blackbaud would for a school with no records"""
 
     def do_POST(self):
+        # Closing with the body unread can reset the connection
+        self.rfile.read(int(self.headers["Content-Length"]))
         self._respond({"access_token": "token", "expires_in": 3600})
 
     def do_GET(self):
