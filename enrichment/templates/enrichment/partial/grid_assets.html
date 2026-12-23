@@ -1,0 +1,9 @@
+{% load static %}
+{{ grid.options_for_json|json_script:"all-options" }}
+{% url 'enrichment:assign-save' as assign_url %}
+{{ assign_url|json_script:"assign-url" }}
+
+<link href="{% static 'vendor/tom-select/tom-select.min.css' %}" rel="stylesheet">
+<link href="{% static 'enrichment/slot_grid_item.css' %}" rel="stylesheet">
+<script src="{% static 'vendor/tom-select/tom-select.complete.min.js' %}"></script>
+<script src="{% static 'enrichment/slot_grid_item.js' %}"></script>

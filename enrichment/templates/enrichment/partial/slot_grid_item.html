@@ -11,13 +11,13 @@
     data-unavailable="{% if data.currently_selected and not data.valid_selection %}1{% else %}0{% endif %}"
     >
     {% if data.editable %}
-        <i class="fa-solid fa-edit"></i>
+        {% include "enrichment/partial/icon.html" with name="edit" %}
     {% endif %}
     
     <span class="current-selection">
         {% if data.currently_selected %}
             {% if data.currently_selected.admin_locked %}
-                <i class="fa-solid fa-lock"></i>
+                {% include "enrichment/partial/icon.html" with name="lock" %}
             {% endif %}
 
             {{ data.currently_selected.current_option.display }}{% if not data.valid_selection %} (unavailable){% endif %}

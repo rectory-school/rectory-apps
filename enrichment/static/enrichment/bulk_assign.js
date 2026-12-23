@@ -1,6 +1,8 @@
 document.addEventListener('DOMContentLoaded', () => {
-    $("#id_option, #id_students").select2({ width: "100%" });
+    // maxOptions defaults to 50, which would hide the rest of the list
+    new TomSelect("#id_option", { maxOptions: null });
+    new TomSelect("#id_students", { maxOptions: null, plugins: ["remove_button"] });
 
     // A preview no longer describes the form once any of it is changed
-    $("#bulk-assign").on("change", () => $("#preview").remove());
+    document.getElementById("bulk-assign").addEventListener("change", () => document.getElementById("preview")?.remove());
 });

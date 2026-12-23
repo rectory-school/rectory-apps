@@ -1,0 +1,6 @@
+/* Tom Select copies the select's classes onto its wrapper, which would draw a second box */
+.ts-wrapper.form-control {
+    height: auto;
+    padding: 0;
+    border: 0;
+}

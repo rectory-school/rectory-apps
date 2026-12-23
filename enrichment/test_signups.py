@@ -1,6 +1,7 @@
 """Tests for signups, including those for options that are not available"""
 
 import json
+import re
 from datetime import time, timedelta
 from types import SimpleNamespace
 from uuid import uuid4
@@ -439,3 +440,32 @@ def test_warning_when_setting_end_date_in_bulk(data, client, superuser):
     data.option.refresh_from_db()
     assert data.option.end_date is not None
     assert len(_warnings(response)) == 1
+
+
+@pytest.mark.usefixtures("static_files")
+@pytest.mark.parametrize("view", ["assign-all", "assign-student"])
+def test_grid_page_defines_the_icons_it_uses(data, client, superuser, view):
+    _sign_up(data, data.first_slot)
+    Signup.objects.update(admin_locked=True)
+    client.force_login(superuser)
+    kwargs = {"student_id": data.student.pk} if view == "assign-student" else {}
+
+    response = client.get(
+        reverse(f"enrichment:{view}", kwargs=kwargs),
+        {"date": data.first_slot.date.isoformat()},
+    )
+    content = response.content.decode()
+
+    used = set(re.findall(r'<use href="#([\w-]+)"', content))
+    assert used == {"icon-edit", "icon-lock"}
+    # The spinner is only ever added by the script
+    assert used | {"icon-spinner"} <= set(re.findall(r'<symbol id="([\w-]+)"', content))
+
+
+@pytest.mark.usefixtures("static_files")
+def test_grid_script_is_only_loaded_on_grid_pages(data, client, superuser):
+    client.force_login(superuser)
+
+    content = client.get(reverse("enrichment:assign-bulk")).content.decode()
+
+    assert "slot_grid_item" not in content

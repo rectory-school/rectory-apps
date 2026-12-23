@@ -13,8 +13,9 @@
 {% block headextra %}
     {{ block.super }}
 
-    <link href="{% static 'select2/dist/css/select2.min.css' %}" rel="stylesheet" />
-    <script src="{% static 'select2/dist/js/select2.min.js' %}"></script>
+    <link href="{% static 'vendor/tom-select/tom-select.min.css' %}" rel="stylesheet">
+    <link href="{% static 'enrichment/bulk_assign.css' %}" rel="stylesheet">
+    <script src="{% static 'vendor/tom-select/tom-select.complete.min.js' %}"></script>
     <script src="{% static 'enrichment/bulk_assign.js' %}"></script>
 {% endblock %}
 
