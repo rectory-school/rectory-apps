@@ -123,6 +123,7 @@ INSTALLED_APPS = [
     "django.contrib.humanize",
     "adminsortable2",
     "django_safemigrate",
+    "django_linear_migrations",
     "bootstrap4",
     "django_bootstrap_breadcrumbs",
     "solo",
