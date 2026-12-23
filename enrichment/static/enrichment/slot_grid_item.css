@@ -27,3 +27,12 @@
     width: 100%;
     table-layout: fixed;
 }
+
+/* The dropdown is attached to the body, so it isn't inside .slot-grid-item */
+.ts-dropdown .optgroup-header {
+    font-weight: 700;
+}
+
+.ts-dropdown .optgroup .option {
+    padding-left: 1.25rem;
+}
