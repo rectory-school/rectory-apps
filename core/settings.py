@@ -65,6 +65,8 @@ BLACKBAUD_OAUTH_KEY = env("BLACKBAUD_OAUTH_KEY", default=None)
 BLACKBAUD_OAUTH_SECRET = env("BLACKBAUD_OAUTH_SECRET", default=None)
 
 SIS_SYNC_INTERVAL = env.int("SIS_SYNC_INTERVAL", default=3600)
+# Seconds to wait on a stalled Blackbaud request before giving up
+BLACKBAUD_TIMEOUT = env.float("BLACKBAUD_TIMEOUT", default=30)
 
 STORAGES = {
     "default": {

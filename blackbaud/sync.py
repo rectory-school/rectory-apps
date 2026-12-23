@@ -101,7 +101,12 @@ class API:
 
         headers = {"Authorization": f"Basic {encoded_key}"}
 
-        resp = requests.post(self._token_url, data=data, headers=headers)
+        resp = requests.post(
+            self._token_url,
+            data=data,
+            headers=headers,
+            timeout=settings.BLACKBAUD_TIMEOUT,
+        )
         return resp
 
     def get(self, endpoint: str):
@@ -117,7 +122,9 @@ class API:
         while expected_count is None or len(records) < expected_count:
             url = f"{self._api_base_url}{endpoint}?{urllib.parse.urlencode(params)}"
             log.debug("Getting URL", url=url)
-            resp = requests.get(url, headers=headers)
+            resp = requests.get(
+                url, headers=headers, timeout=settings.BLACKBAUD_TIMEOUT
+            )
             resp.raise_for_status()
             json_data = resp.json()
             expected_count = int(resp.headers["x-total-count"])
