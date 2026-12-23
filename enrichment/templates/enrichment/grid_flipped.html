@@ -2,12 +2,6 @@
 
 {% load static %}
 
-{% block breadcrumbs %}
-    <li><a href="{% url 'home' %}">Home</a></li>
-    <li><a href="{% url 'enrichment:index' %}">Enrichment</a></li>
-    <li aria-current="page">{{ title }}</li>
-{% endblock %}
-
 {% block headextra %}
     {{ block.super }}
     {% include "enrichment/partial/grid_assets.html" %}

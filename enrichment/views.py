@@ -21,7 +21,7 @@ from pydantic import BaseModel, ValidationError, field_validator
 
 import accounts.models
 from accounts.models import User
-from blackbaud.advising import get_advisees
+from blackbaud.advising import get_advisees, is_advisor
 from blackbaud.models import AdvisoryCourse, AdvisorySchool, Student, Teacher
 from enrichment.bulk import BulkAssignment, Outcome
 from enrichment.forms import BulkAssignForm
@@ -86,6 +86,30 @@ class AssignOtherAdviseePermissionRequired(AnyPermissionRequiredMixin):
 class Index(LoginRequiredMixin, TemplateView):
     template_name = "enrichment/index.html"
 
+    # Anyone with one of these has more on the menu than their own advisees
+    menu_permissions = (
+        "enrichment.assign_all_advisees",
+        "enrichment.assign_other_advisees",
+        "enrichment.view_reports",
+    )
+
+    @cached_property
+    def is_advisor(self) -> bool:
+        user = self.request.user
+        assert isinstance(user, User)
+        return is_advisor(user)
+
+    @cached_property
+    def has_menu_permission(self) -> bool:
+        return any(self.request.user.has_perm(perm) for perm in self.menu_permissions)
+
+    def get(self, request: HttpRequest, *args: Any, **kwargs: Any) -> HttpResponse:
+        # A menu with only one link on it isn't worth stopping at
+        if not self.has_menu_permission and self.is_advisor:
+            return HttpResponseRedirect(reverse("enrichment:assign"))
+
+        return super().get(request, *args, **kwargs)
+
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         active_advisory_courses = AdvisoryCourse.objects.filter(course__active=True)
         active_advisory_schools = AdvisorySchool.objects.filter(school__active=True)
@@ -93,6 +117,8 @@ class Index(LoginRequiredMixin, TemplateView):
         return {
             "active_advisory_courses": active_advisory_courses.exists(),
             "active_advisory_schools": active_advisory_schools.exists(),
+            "is_advisor": self.is_advisor,
+            "has_menu_permission": self.has_menu_permission,
             **super().get_context_data(**kwargs),
         }
 
@@ -143,7 +169,7 @@ class AssignView(LoginRequiredMixin, BaseDateMixin, TemplateView):
 
     def get(self, request: HttpRequest, *args: Any, **kwargs: Any) -> HttpResponse:
         if not self.students:
-            return HttpResponseRedirect(reverse("enrichment:index"))
+            return HttpResponseRedirect(reverse("home"))
 
         return super().get(request, *args, **kwargs)
 

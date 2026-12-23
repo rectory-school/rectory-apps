@@ -490,7 +490,7 @@ def test_grid_script_is_only_loaded_on_grid_pages(data, client, superuser):
 
 
 @pytest.mark.usefixtures("static_files")
-def test_breadcrumbs_escape_names(data, client, superuser):
+def test_grid_title_escapes_names(data, client, superuser):
     data.student.given_name = "<b>Jimmy</b>"
     data.student.save()
     client.force_login(superuser)
@@ -500,7 +500,7 @@ def test_breadcrumbs_escape_names(data, client, superuser):
     ).content.decode()
 
     assert "<b>Jimmy" not in content
-    assert '<li aria-current="page">&lt;b&gt;Jimmy' in content
+    assert "<h1>&lt;b&gt;Jimmy" in content
 
 
 @pytest.mark.parametrize(

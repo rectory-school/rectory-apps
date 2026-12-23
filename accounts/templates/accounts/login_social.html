@@ -3,12 +3,11 @@
 {% block title %}
     Log in
 {% endblock title %}
-{% block breadcrumbs %}
-    <li><a href="{% url 'home' %}">Home</a></li>
-    <li aria-current="page">Log in with Google</li>
-{% endblock breadcrumbs %}
+{% block headextra %}
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+{% endblock headextra %}
 {% block content %}
-    <h1>Rectory Apps Login</h1>
+    <h1>Rectory Enrichment Login</h1>
     {% if next %}
         {% if user.is_authenticated %}
             <p>
@@ -32,4 +31,13 @@
             Administrative Login (use only as directed)
         </a>
     </p>
+    <div id="g_id_onload"
+         data-client_id="{{ google_oauth_client_id }}"
+         data-context="signin"
+         data-ux_mode="popup"
+         data-auto_select="true"
+         data-itp_support="true"
+         {% if disable_auto_login %}data-auto_prompt="false"{% endif %}
+         data-login_uri="{{ google_login_url }}?{{ redirect_field_name }}={{ google_redirect_to|urlencode }}"
+         data-csrfmiddlewaretoken="{{ csrf_token }}"></div>
 {% endblock content %}

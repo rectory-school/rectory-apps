@@ -54,6 +54,7 @@ module = [
     "*.migrations.*",
     "accounts.test_migrations",
     "accounts.view_tests",
+    "blackbaud.test_advisee_report",
     "blackbaud.test_advising",
     "blackbaud.test_sis_sync_command",
     "blackbaud.test_students",
@@ -73,7 +74,6 @@ module = [
     "enrichment.test_emails",
     "enrichment.test_schedule",
     "enrichment.test_signups",
-    "nav.test_nav_tags",
     "stored_mail.tests",
 ]
 disallow_untyped_defs = false

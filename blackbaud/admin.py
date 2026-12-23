@@ -5,11 +5,12 @@ from django.contrib import admin
 from django.db.models import Model
 from django.db.models.query import QuerySet
 from django.http.request import HttpRequest
+from django.urls import URLPattern, path
 from django.utils.translation import gettext as _
 from django_stubs_ext import StrOrPromise
 from solo.admin import SingletonModelAdmin
 
-from . import models
+from . import models, views
 
 
 @admin.register(models.SyncConfig)
@@ -220,6 +221,15 @@ class AdvisoryClassAdmin(admin.ModelAdmin[models.AdvisoryCourse]):
     autocomplete_fields = ["course"]
     list_display = ["course_sis_id", "course_title", "course_active"]
     raw_id_fields = ["course"]
+
+    def get_urls(self) -> list[URLPattern]:
+        report = path(
+            "advisees/",
+            self.admin_site.admin_view(views.AdviseeReport.as_view()),
+            name="blackbaud_advisee_report",
+        )
+        # First, or the change view would treat "advisees" as an ID
+        return [report, *super().get_urls()]
 
     def get_queryset(self, request: HttpRequest) -> QuerySet[models.AdvisoryCourse]:
         return super().get_queryset(request).select_related("course")
