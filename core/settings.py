@@ -15,7 +15,8 @@ from pathlib import Path
 from secrets import token_hex
 
 import environ
-import structlog
+
+from core.logging import configure_logging, log_level
 
 try:
     import django_stubs_ext
@@ -156,6 +157,7 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "hijack.middleware.HijackUserMiddleware",
+    "core.middleware.LogContextMiddleware",
     "simple_history.middleware.HistoryRequestMiddleware",
     "blackbaud.middleware.AcademicRequestMiddleware",
 ]
@@ -261,70 +263,30 @@ RESULTS_CACHE_SIZE = 2500
 
 ALIVENESS_URL = "/aliveness_check"
 
-LOGGING: dict = {
+# See core/logging.py. Everything propagates to the root, which hands it to Loguru.
+configure_logging()
+
+LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
-    "formatters": {
-        "json_formatter": {
-            "()": structlog.stdlib.ProcessorFormatter,
-            "processor": structlog.processors.JSONRenderer(),
-        },
-        "plain_console": {
-            "()": structlog.stdlib.ProcessorFormatter,
-            "processor": structlog.dev.ConsoleRenderer(),
-        },
-        "key_value": {
-            "()": structlog.stdlib.ProcessorFormatter,
-            "processor": structlog.processors.KeyValueRenderer(
-                key_order=["timestamp", "level", "event", "logger"]
-            ),
-        },
+    "filters": {
+        "require_debug_false": {"()": "django.utils.log.RequireDebugFalse"},
     },
     "handlers": {
-        "console": {
-            "class": "logging.StreamHandler",
-            "formatter": "plain_console",
-        }
-    },
-    "loggers": {
-        "root": {
-            "handlers": ["console"],
-            "level": "WARNING",
+        "loguru": {"class": "core.logging.InterceptHandler"},
+        "mail_admins": {
+            "class": "django.utils.log.AdminEmailHandler",
+            "level": "ERROR",
+            "filters": ["require_debug_false"],
         },
     },
+    "root": {"handlers": ["loguru"], "level": log_level()},
+    "loggers": {
+        # These replace the handlers that Django sets up by default
+        "django": {"handlers": ["mail_admins"], "level": "NOTSET"},
+        "django.server": {"handlers": [], "level": "NOTSET", "propagate": True},
+    },
 }
-
-for app_name in LOCAL_APPS:
-    thing = LOGGING["loggers"]
-    LOGGING["loggers"][app_name] = {
-        "handlers": ["console"],
-        "level": "INFO",
-        "propagate": False,
-    }
-
-structlog.configure(
-    processors=[
-        structlog.stdlib.filter_by_level,
-        structlog.processors.TimeStamper(fmt="iso"),
-        structlog.stdlib.add_logger_name,
-        structlog.stdlib.add_log_level,
-        structlog.stdlib.PositionalArgumentsFormatter(),
-        structlog.processors.StackInfoRenderer(),
-        structlog.processors.format_exc_info,
-        structlog.processors.UnicodeDecoder(),
-        structlog.processors.CallsiteParameterAdder(
-            {
-                structlog.processors.CallsiteParameter.FILENAME,
-                structlog.processors.CallsiteParameter.FUNC_NAME,
-                structlog.processors.CallsiteParameter.LINENO,
-            }
-        ),
-        structlog.stdlib.ProcessorFormatter.wrap_for_formatter,
-    ],
-    logger_factory=structlog.stdlib.LoggerFactory(),
-    wrapper_class=structlog.stdlib.BoundLogger,
-    cache_logger_on_first_use=True,
-)
 
 NODE_PACKAGE_JSON = BASE_DIR / "package.json"
 NODE_MODULES_ROOT = BASE_DIR / "node_modules"

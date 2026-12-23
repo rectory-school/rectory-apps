@@ -3,11 +3,11 @@ from datetime import date, datetime, timedelta
 from typing import Any, NamedTuple
 
 import premailer
-import structlog
 from django.conf import settings
 from django.db import transaction
 from django.template.loader import TemplateDoesNotExist, render_to_string
 from django.utils import timezone
+from loguru import logger
 
 from blackbaud.advising import get_advisees, get_advisees_by_advisors
 from blackbaud.models import Student, Teacher
@@ -29,8 +29,6 @@ from enrichment.slots import (
 from stored_mail.models import ExtraHeader, OutgoingMessage, RelatedAddress
 
 BASE_URL: str = settings.EMAIL_BASE_URL
-
-log: structlog.stdlib.BoundLogger = structlog.get_logger()
 
 
 class AddressPair(NamedTuple):
@@ -345,7 +343,7 @@ def facilitator_signups(cfg: EmailConfig, slots: set[Slot]) -> Iterable[Outgoing
     slots = {slot for slot in slots if slot.date >= timezone.now().date()}
 
     if not slots:
-        log.warning("got a facilitator signup call with no valid slots")
+        logger.warning("got a facilitator signup call with no valid slots")
         return
 
     ordered_slots = sorted(slots, key=lambda obj: obj.date)
@@ -357,12 +355,11 @@ def facilitator_signups(cfg: EmailConfig, slots: set[Slot]) -> Iterable[Outgoing
     subject = f"Students coming for enrichment on {subject_dates}"
 
     for signup in grid.invalid_signups:
-        log.warning(
-            "skipping signup for unavailable option",
+        logger.bind(
             slot_id=signup.slot.id,
             option_id=signup.option.id,
             student_id=signup.student.id,
-        )
+        ).warning("skipping signup for unavailable option")
 
     # The roster includes options without any students, since
     # a teacher still gets an email if there are no signups
@@ -430,10 +427,10 @@ def queue_due_reports(now: datetime) -> int:
                 send_at = cfg.next_send(now)
 
                 if send_at and send_at <= now:
-                    log.info("Queueing report", config_id=pk, report=cfg.report)
+                    logger.bind(config_id=pk, report=cfg.report).info("Queueing report")
                     execute_job(cfg, send_at.date())
         except Exception:
-            log.exception("Unable to queue report", config_id=pk)
+            logger.bind(config_id=pk).exception("Unable to queue report")
             failed += 1
 
     return failed

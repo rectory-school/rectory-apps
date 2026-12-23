@@ -11,13 +11,9 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.utils import timezone
-from structlog import get_logger
-from structlog.stdlib import BoundLogger
+from loguru import logger
 
 from blackbaud import models
-
-log: BoundLogger = get_logger(__name__)
-
 
 UserModel = get_user_model()
 
@@ -117,7 +113,7 @@ class API:
 
         while expected_count is None or len(records) < expected_count:
             url = f"{self._api_base_url}{endpoint}?{urllib.parse.urlencode(params)}"
-            log.debug("Getting URL", url=url)
+            logger.bind(url=url).debug("Getting URL")
             resp = requests.get(
                 url, headers=headers, timeout=settings.BLACKBAUD_TIMEOUT
             )
@@ -163,7 +159,7 @@ def auto_sync(force=False):
 
 
 def _sync(config: models.SyncConfig):
-    log.info("Beginning Blackbaud sync")
+    logger.info("Beginning Blackbaud sync")
 
     api = API()
 
@@ -207,7 +203,7 @@ def _sync(config: models.SyncConfig):
 
     _sync_enrollments(api, schools, teachers, students, classes)
 
-    log.info("Blackbaud sync finished")
+    logger.info("Blackbaud sync finished")
 
 
 def _reconcile_teacher_group(
@@ -297,8 +293,8 @@ def _inner_sync[Model: models.SISModel](
         try:
             desired_attrs = get_desired_attrs(row)
         except KeyError:
-            log.exception(
-                "exception raised when calculating user's attributes, skipping", row=row
+            logger.bind(row=row).exception(
+                "exception raised when calculating user's attributes, skipping"
             )
             continue
 
@@ -332,8 +328,8 @@ def _inner_sync[Model: models.SISModel](
         try:
             desired_attrs = get_desired_attrs(row)
         except KeyError:
-            log.exception(
-                "exception raised when calculating user's attributes, skipping", row=row
+            logger.bind(row=row).exception(
+                "exception raised when calculating user's attributes, skipping"
             )
             continue
 

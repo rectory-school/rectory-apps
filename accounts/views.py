@@ -3,7 +3,6 @@
 from datetime import timedelta
 from typing import Any
 
-import structlog
 from django import forms
 from django.conf import settings
 from django.contrib import messages
@@ -23,10 +22,9 @@ from django.utils.translation import gettext_lazy as _
 from django.views.generic import FormView, TemplateView
 from google.auth.transport import requests
 from google.oauth2 import id_token
+from loguru import logger
 
 from . import models
-
-log = structlog.get_logger()
 
 UserModel = get_user_model()
 
@@ -309,18 +307,16 @@ def _hosted_domain_allowed(id_info: dict) -> bool:
         return True
 
     if UserModel.objects.filter(email=email, allow_google_hd_bypass=True).exists():
-        log.info(
-            "Bypassing hosted domain rejection due to existing email",
+        logger.bind(
             email=email,
             hosted_domain=hosted_domain,
             allowed_domains=allowed_domains,
-        )
+        ).info("Bypassing hosted domain rejection due to existing email")
         return True
 
-    log.info(
-        "Rejecting Google login hosted domain checked login",
+    logger.bind(
         email=email,
         hosted_domain=hosted_domain,
         allowed_domains=allowed_domains,
-    )
+    ).info("Rejecting Google login hosted domain checked login")
     return False
