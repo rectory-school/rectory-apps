@@ -1,10 +1,10 @@
-{% extends "blackbaud/base.html" %}
-{% load django_bootstrap_breadcrumbs %}
+{% extends "base.html" %}
 
 {% block title%}Blackbaud Information{% endblock %}
 
 {% block breadcrumbs %}
-    {{ block.super }}
+    <li><a href="{% url 'home' %}">Home</a></li>
+    <li aria-current="page">SIS Tools</li>
 {% endblock %}
 
 {% block content %}

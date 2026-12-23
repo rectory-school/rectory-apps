@@ -24,7 +24,6 @@ dependencies = [
     "frozendict~=2.4.7",
     "premailer<4.0.0,>=3.10.0",
     "psycopg[binary]>=3.3.4",
-    "django-bootstrap-breadcrumbs @ git+https://github.com/Hovercross/bootstrap-breadcrumbs.git",
     "loguru>=0.8.0",
     "opentelemetry-sdk>=1.46.2",
     "opentelemetry-exporter-otlp-proto-http>=1.46.2",
@@ -60,6 +59,7 @@ module = [
     "blackbaud.test_sis_sync_command",
     "blackbaud.test_students",
     "blackbaud.test_sync",
+    "blackbaud.test_sync_enrollments",
     "conftest",
     "core.test_admin_actions",
     "core.test_gunicorn_conf",
@@ -122,7 +122,6 @@ extend_exclude = [
 DEP002 = [
     "django-admin-sortable2",
     "django-anymail",
-    "django-bootstrap-breadcrumbs",
     "django-lb-health-check",
     "django-linear-migrations",
     "psycopg",

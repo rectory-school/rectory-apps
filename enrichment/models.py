@@ -75,7 +75,6 @@ class Slot(models.Model):
     editable_until = models.DateTimeField(
         help_text="When this slot will be locked out", default=timezone.now
     )
-    active = models.BooleanField(default=True)
 
     history = HistoricalRecords()
 

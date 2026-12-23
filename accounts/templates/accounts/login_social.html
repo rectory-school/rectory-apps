@@ -1,11 +1,11 @@
 {% extends "base.html" %}
-{% load static django_bootstrap_breadcrumbs %}
+{% load static %}
 {% block title %}
     Log in
 {% endblock title %}
 {% block breadcrumbs %}
-    {{ block.super }}
-    {% breadcrumb "Log in with Google" "accounts.login" %}
+    <li><a href="{% url 'home' %}">Home</a></li>
+    <li aria-current="page">Log in with Google</li>
 {% endblock breadcrumbs %}
 {% block content %}
     <h1>Rectory Apps Login</h1>

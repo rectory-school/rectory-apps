@@ -10,6 +10,19 @@ jobs:
   checks:
     name: PR Checks
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        # Keep this on the same major version as production
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -37,6 +50,8 @@ jobs:
       - name: Run tests
         if: ${{ !cancelled() }}
         run: uv run pytest
+        env:
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
       - name: Check that the image builds
         if: ${{ !cancelled() }}
         uses: ./.github/actions/build-image

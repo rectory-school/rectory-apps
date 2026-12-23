@@ -1,12 +1,10 @@
 {% extends "base.html" %}
-{% load django_bootstrap_breadcrumbs %}
 
 {% block title %}Log in{% endblock %}
 
 {% block breadcrumbs %}
-    {{ block.super }}
-
-    {% breadcrumb "Log in" "accounts.login" %}
+    <li><a href="{% url 'home' %}">Home</a></li>
+    <li aria-current="page">Log in</li>
 {% endblock %}
 
 {% block content %}
