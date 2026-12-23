@@ -7,7 +7,7 @@
 
     <ul class="navbar-nav">
         {% nav_item "Admin" "admin:index" "special:staff" %}
-        {% if user_is_advisor or perms.enrichment.assign_all_advisees %}
+        {% if user_is_advisor or perms.enrichment.assign_all_advisees or perms.enrichment.assign_other_advisees or perms.enrichment.view_reports %}
             {% nav_item "Enrichment" "enrichment:index" %}
         {% endif %}
         {% nav_item "SIS Tools" "blackbaud:index" "special:staff" %}
