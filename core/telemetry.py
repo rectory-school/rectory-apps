@@ -126,7 +126,7 @@ def setup() -> None:
     global _otel_logger
 
     os.environ.setdefault("DJANGO_SETTINGS_MODULE", "core.settings")
-    # Loading the settings reads .env, and sets up logging
+    # Loading the settings sets up logging
     settings.INSTALLED_APPS
 
     if (

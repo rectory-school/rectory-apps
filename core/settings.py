@@ -26,10 +26,6 @@ env = environ.Env()
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-if (dotenv := (BASE_DIR / ".env")).exists():
-    environ.Env.read_env(dotenv)
-
-
 DEBUG = env.bool("DEBUG", default=False)
 SECRET_KEY = env("SECRET_KEY", default=token_hex(64))
 
@@ -166,6 +162,10 @@ if DEBUG:
         security_index + 1, "debug_toolbar.middleware.DebugToolbarMiddleware"
     )
     INSTALLED_APPS.append("debug_toolbar.apps.DebugToolbarConfig")
+    # In a container, requests don't come from INTERNAL_IPS
+    DEBUG_TOOLBAR_CONFIG = {
+        "SHOW_TOOLBAR_CALLBACK": "debug_toolbar.middleware.show_toolbar_with_docker"
+    }
 
 
 ROOT_URLCONF = "core.urls"

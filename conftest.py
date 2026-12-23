@@ -12,6 +12,15 @@ from accounts.models import User
 pytest_plugins = ["core.pytest_step_summary"]
 
 
+@pytest.fixture(autouse=True)
+def native_login(settings, monkeypatch):
+    """Ignore any Google client ID in the environment, which changes the login page"""
+
+    # For the tests that start another process
+    monkeypatch.delenv("GOOGLE_OAUTH_CLIENT_ID", raising=False)
+    settings.GOOGLE_OAUTH_CLIENT_ID = None
+
+
 @contextmanager
 def static_files_context():
     static_root = tempfile.mkdtemp(prefix="test_static")
