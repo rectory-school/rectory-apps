@@ -10,6 +10,8 @@ jobs:
   checks:
     name: PR Checks
     runs-on: ubuntu-latest
+    outputs:
+      screenshots: ${{ steps.screenshots.outputs.artifact-id }}
     services:
       postgres:
         # Keep this on the same major version as production
@@ -47,11 +49,57 @@ jobs:
       - name: Check for hanging migrations
         if: ${{ !cancelled() }}
         run: uv run python manage.py makemigrations --dry-run --check
+      - name: Install the browser for the end-to-end tests
+        if: ${{ !cancelled() }}
+        run: uv run playwright install --with-deps --only-shell chromium
       - name: Run tests
         if: ${{ !cancelled() }}
         run: uv run pytest
         env:
           DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+      - name: Upload screenshots from the end-to-end tests
+        id: screenshots
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-screenshots
+          path: scratch/e2e/screenshots/
+          if-no-files-found: ignore
+      - name: Upload traces of failed end-to-end tests
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-traces
+          path: scratch/e2e/**/trace.zip
+          if-no-files-found: ignore
       - name: Check that the image builds
         if: ${{ !cancelled() }}
         uses: ./.github/actions/build-image
+
+  # A job of its own, so that the checks don't run with a token that can write
+  screenshots:
+    name: Screenshots
+    needs: checks
+    # Pull requests from forks get a read-only token, so they only have the artifact
+    if: >-
+      !cancelled() && needs.checks.outputs.screenshots &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    concurrency:
+      group: screenshots-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
+    permissions:
+      contents: write # to hold the images in a pre-release
+      pull-requests: write # to post the comment
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: e2e-screenshots
+          path: ${{ runner.temp }}/screenshots
+      - name: Show the screenshots on the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: .github/scripts/pr-screenshots.sh publish "$RUNNER_TEMP/screenshots"

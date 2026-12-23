@@ -24,6 +24,8 @@ ENV PYTHONPYCACHEPREFIX=/var/cache/pycache
 
 COPY pyproject.toml uv.lock /app/
 RUN uv sync --locked
+# The browser for the end-to-end tests, and the system libraries it needs
+RUN playwright install --with-deps --only-shell chromium
 
 # Keep this stage last, so that it is what gets built when no target is named
 FROM python:3.14-slim-trixie AS prod

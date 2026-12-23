@@ -72,6 +72,9 @@ module = [
     "core.test_telemetry",
     "core.test_tick",
     "core.test_tracing",
+    "e2e.conftest",
+    "e2e.school",
+    "e2e.test_enrichment",
     "enrichment.test_admin",
     "enrichment.test_bulk",
     "enrichment.test_emails",
@@ -106,12 +109,14 @@ dev = [
     "types-gunicorn>=27.0.1.20261220",
     "deptry>=0.25.1",
     "types-openpyxl>=3.1.5.20261223",
+    "pytest-playwright>=0.10.0",
 ]
 
 [tool.deptry]
 # Tests run only where dev dependencies are installed
 extend_exclude = [
     '(.*/)?conftest\.py$',
+    '^e2e/',
     '(.*/)?test_[^/]*\.py$',
     '(.*/)?([^/]*_)?tests\.py$',
     'core/pytest_step_summary\.py$',
