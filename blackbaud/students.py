@@ -11,8 +11,10 @@ from blackbaud.models import (
     Teacher,
     TeacherEnrollment,
 )
+from core.tracing import traced
 
 
+@traced
 def teachers_for_students(
     students: Iterable[Student], dates: set[date]
 ) -> dict[tuple[Student, date], set[Teacher]]:

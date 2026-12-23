@@ -10,6 +10,7 @@ from django.utils import timezone
 
 from accounts.models import User
 from blackbaud.models import Student
+from core.tracing import traced
 from enrichment.models import Option, Signup, Slot
 from enrichment.slots import (
     CurrentSelection,
@@ -92,6 +93,7 @@ class BulkAssignment(NamedTuple):
     admin_lock: bool
     replace: bool
 
+    @traced
     def plan(self) -> Plan:
         """What applying this would do, without saving anything"""
 
@@ -149,6 +151,7 @@ class BulkAssignment(NamedTuple):
         )
 
     @transaction.atomic
+    @traced
     def apply(self, plan: Plan) -> None:
         for item in plan.changes:
             # Saved one at a time so that each change is recorded in the history

@@ -254,3 +254,33 @@ def test_blackbaud_calls_are_traced(tmp_path, receiver):
     assert call.trace_id == job.trace_id
     assert _attributes(call)["code.file.path"].startswith("blackbaud/")
     assert _attributes(call)["code.line.number"] > 0
+
+
+def test_traced_functions_are_sent(tmp_path, receiver):
+    env = _environment(tmp_path, receiver)
+    subprocess.run(
+        [sys.executable, "manage.py", "migrate"],
+        cwd=settings.BASE_DIR,
+        env={**env, "OTEL_SDK_DISABLED": "true"},
+        check=True,
+        capture_output=True,
+        timeout=120,
+    )
+
+    # Imported before telemetry is set up, as they are under gunicorn
+    script = (
+        "import django; from core import telemetry; django.setup();"
+        "from blackbaud.advising import get_advisees; telemetry.setup();"
+        "get_advisees()"
+    )
+    subprocess.run(
+        [sys.executable, "-c", script],
+        cwd=settings.BASE_DIR,
+        env={**env, "DJANGO_SETTINGS_MODULE": "core.settings"},
+        check=True,
+        capture_output=True,
+        timeout=60,
+    )
+
+    names = [s.name for s in receiver.spans()]
+    assert names.count("blackbaud.advising.get_advisees") == 1

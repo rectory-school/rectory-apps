@@ -17,6 +17,7 @@ from frozendict.core import frozendict
 from accounts.models import User
 from blackbaud.models import Student, Teacher
 from blackbaud.students import teachers_for_students
+from core.tracing import traced
 from enrichment.models import Option, Signup, Slot
 
 SlotID = NewType("SlotID", int)
@@ -316,6 +317,7 @@ class GridGenerator:
         }
 
     @cached_property
+    @traced
     def signups(self) -> set[GridSignup]:
         def get(row: _RawSignup) -> GridSignup:
             slot = self.slots_by_id[row.slot_id]
@@ -347,6 +349,7 @@ class GridGenerator:
         return self.signups - self.valid_signups
 
     @cached_property
+    @traced
     def roster(self) -> dict[GridSlot, list[RosterEntry]]:
         """Every available option by slot, including those without any students"""
 
@@ -374,6 +377,7 @@ class GridGenerator:
         }
 
     @cached_property
+    @traced
     def unassigned_by_slot(self) -> dict[GridSlot, list[GridStudent]]:
         """Students without a valid signup for each slot"""
 
@@ -388,6 +392,7 @@ class GridGenerator:
         }
 
     @cached_property
+    @traced
     def all_options(self) -> set[GridOption]:
         out: set[GridOption] = set()
 
@@ -449,6 +454,7 @@ class GridGenerator:
         return out
 
     @cached_property
+    @traced
     def options_by_slot(self) -> dict[GridSlot, set[GridOption]]:
         out: dict[GridSlot, set[GridOption]] = {}
 
@@ -466,10 +472,12 @@ class GridGenerator:
         return {obj.id: obj for obj in self.all_options}
 
     @property
+    @traced
     def options_for_json(self) -> dict[OptionID, dict]:
         return {obj.id: obj.jsonable for obj in self.all_options}
 
     @cached_property
+    @traced
     def grid_row_slots(self) -> dict[tuple[GridStudent, GridSlot], GridRowSlot]:
         out: dict[tuple[GridStudent, GridSlot], GridRowSlot] = {}
 
@@ -571,6 +579,7 @@ class GridGenerator:
         return {slot.date for slot in self.slots}
 
     @cached_property
+    @traced
     def student_teacher_associations(
         self,
     ) -> dict[tuple[GridStudent, date], set[GridTeacher]]:
@@ -587,6 +596,7 @@ class GridGenerator:
         return out
 
 
+@traced
 def get_upcoming_invalid_signups(options: Iterable[Option]) -> set[GridSignup]:
     """Get signups from today on for options that are not available on their slot"""
 

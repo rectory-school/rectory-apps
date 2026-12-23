@@ -7,6 +7,8 @@ from django.db.models import Q, QuerySet
 from django.utils import timezone
 from loguru import logger
 
+from core.tracing import traced
+
 from . import models
 
 # A little under an hour, so a failure is retried on the next hourly tick
@@ -23,6 +25,7 @@ def _ready_to_send() -> QuerySet[models.OutgoingMessage]:
     )
 
 
+@traced
 def send_queued() -> int:
     """Send every email that is ready to go, and return how many failed"""
 

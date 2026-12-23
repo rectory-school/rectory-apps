@@ -69,6 +69,7 @@ module = [
     "core.test_sample",
     "core.test_telemetry",
     "core.test_tick",
+    "core.test_tracing",
     "enrichment.test_admin",
     "enrichment.test_bulk",
     "enrichment.test_emails",
