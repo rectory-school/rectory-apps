@@ -8,7 +8,8 @@ from django.utils import timezone
 
 from blackbaud.models import Teacher
 from enrichment.models import EmailConfig, Option, Slot
-from stored_mail.models import OutgoingMessage
+from stored_mail import cleanup
+from stored_mail.models import ExtraHeader, OutgoingMessage, RelatedAddress
 
 
 @pytest.fixture()
@@ -122,3 +123,35 @@ def test_sending_can_be_turned_off(report, settings, mailoutbox):
 
     assert not mailoutbox
     assert OutgoingMessage.objects.count() == 1
+
+
+def test_mail_is_deleted_after_a_year(db, monkeypatch):
+    # More than one batch
+    monkeypatch.setattr(cleanup, "BATCH_SIZE", 2)
+    now = timezone.now()
+
+    def add(age: timedelta, sent: bool) -> OutgoingMessage:
+        message = OutgoingMessage.objects.create(
+            from_address="server@example.org",
+            discard_after=now - age + timedelta(days=1),
+            sent_at=now - age if sent else None,
+        )
+        RelatedAddress.objects.create(
+            message=message, field="to", address="to@example.org"
+        )
+        ExtraHeader.objects.create(message=message, key="X-Test", value="1")
+        # Creating it always sets this to the current time
+        OutgoingMessage.objects.filter(pk=message.pk).update(created_at=now - age)
+        return message
+
+    for _ in range(2):
+        add(timedelta(days=366), sent=True)
+        add(timedelta(days=366), sent=False)
+
+    kept = add(timedelta(days=364), sent=True)
+
+    call_command("tick")
+
+    assert list(OutgoingMessage.objects.all()) == [kept]
+    assert [obj.message for obj in RelatedAddress.objects.all()] == [kept]
+    assert [obj.message for obj in ExtraHeader.objects.all()] == [kept]
