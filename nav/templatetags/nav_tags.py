@@ -1,11 +1,10 @@
 """Core template tags"""
 
 from django import template
+from django.contrib import admin
 from django.template import Context
 from django.urls import NoReverseMatch, reverse
 from django.utils.html import format_html
-
-from accounts.admin_staff_monkeypatch import patched_has_permission
 
 register = template.Library()
 
@@ -50,7 +49,7 @@ def nav_item(
 
     if required_permission:
         if required_permission == "special:staff":
-            if not patched_has_permission(request):
+            if not admin.site.has_permission(request):
                 return ""
 
         elif not request.user.has_perm(required_permission):
