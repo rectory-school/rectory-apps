@@ -1,5 +1,7 @@
 {% extends "base.html" %}
 
+{% load enrichment_weeks %}
+
 {% block content %}
     <h1 class="visually-hidden">Menu</h1>
     {% if not active_advisory_courses %}
@@ -21,6 +23,26 @@
     {% endif %}
 
     <div class="menu">
+        <nav class="week-picker" aria-label="Week">
+            {% if previous_week_url %}
+                <a class="btn btn-secondary" href="{{ previous_week_url }}" aria-label="Previous week">&larr;</a>
+            {% endif %}
+            <details>
+                <summary>Week of {{ week_of }}</summary>
+                <ul class="week-list">
+                    {% for week, url in weeks %}
+                        <li>
+                            <a href="{{ url }}"{% if week == week_of %} aria-current="page"{% endif %}>{{ week|date:"M j" }}</a>
+                        </li>
+                    {% endfor %}
+                </ul>
+            </details>
+            {% if next_week_url %}
+                <a class="btn btn-secondary" href="{{ next_week_url }}" aria-label="Next week">&rarr;</a>
+            {% endif %}
+            {% if current_week_url %}<a href="{{ current_week_url }}">This week</a>{% endif %}
+        </nav>
+
         {% if not is_advisor and not has_menu_permission %}
             <p>You don't have any advisees. If you should, please contact the Technology Department.</p>
         {% endif %}
@@ -30,17 +52,17 @@
             <ul class="cards">
                 {% if is_advisor %}
                     <li class="card">
-                        <a href="{% url 'enrichment:assign' %}">My advisees</a>
+                        <a href="{% week_url 'enrichment:assign' %}">My advisees</a>
                         {% include "enrichment/partial/unassigned_count.html" with count=own_unassigned_count %}
                     </li>
                 {% endif %}
                 {% if perms.enrichment.assign_all_advisees %}
                     <li class="card">
-                        <a href="{% url 'enrichment:assign-unassigned' %}">Unassigned advisees</a>
+                        <a href="{% week_url 'enrichment:assign-unassigned' %}">Unassigned advisees</a>
                         {% include "enrichment/partial/unassigned_count.html" with count=unassigned_count %}
                     </li>
                     <li class="card">
-                        <a href="{% url 'enrichment:assign-all' %}">All advisees</a>
+                        <a href="{% week_url 'enrichment:assign-all' %}">All advisees</a>
                     </li>
                     <li class="card">
                         <a href="{% url 'enrichment:assign-bulk' %}">Bulk assign</a>
@@ -54,11 +76,11 @@
             <ul class="cards">
                 {% if perms.enrichment.assign_all_advisees %}
                     <li class="card">
-                        <a href="{% url 'enrichment:advisee-list' %}">By student</a>
+                        <a href="{% week_url 'enrichment:advisee-list' %}">By student</a>
                     </li>
                 {% endif %}
                 <li class="card">
-                    <a href="{% url 'enrichment:advisor-list' %}">By advisor</a>
+                    <a href="{% week_url 'enrichment:advisor-list' %}">By advisor</a>
                 </li>
             </ul>
         {% endif %}
@@ -67,10 +89,10 @@
             <h2>Reports</h2>
             <ul class="cards">
                 <li class="card">
-                    <a href="{% url 'enrichment:student-destinations' %}">Student destinations</a>
+                    <a href="{% week_url 'enrichment:student-destinations' %}">Student destinations</a>
                 </li>
                 <li class="card">
-                    <a href="{% url 'enrichment:location-rosters' %}">Location rosters</a>
+                    <a href="{% week_url 'enrichment:location-rosters' %}">Location rosters</a>
                 </li>
             </ul>
         {% endif %}

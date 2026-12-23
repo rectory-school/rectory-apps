@@ -2,7 +2,6 @@ from collections import Counter
 from collections.abc import Iterable
 from datetime import date, datetime, time, timedelta, tzinfo
 from typing import Any
-from urllib.parse import urlencode
 
 from django import forms
 from django.contrib import admin, messages
@@ -10,7 +9,6 @@ from django.contrib.admin.widgets import AdminSplitDateTime
 from django.db.models import Count, Q, QuerySet
 from django.http import HttpRequest
 from django.template.defaultfilters import pluralize
-from django.urls import reverse
 from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.html import format_html, format_html_join
@@ -20,7 +18,7 @@ from django_stubs_ext import StrOrPromise
 
 from enrichment import models
 from enrichment.slots import get_upcoming_invalid_signups
-from enrichment.views import get_monday
+from enrichment.weeks import get_monday, week_url
 
 
 class DateFilter(admin.SimpleListFilter):
@@ -201,9 +199,10 @@ class OptionAdmin(admin.ModelAdmin[models.Option]):
             for slot, count in sorted(counts.items()):
                 label = f"{date_format(slot.date)}: {count} student{pluralize(count)}"
                 if can_assign:
-                    url = reverse("enrichment:assign-unassigned")
-                    query = urlencode({"date": get_monday(slot.date).isoformat()})
-                    label = format_html('<a href="{}?{}">{}</a>', url, query, label)
+                    url = week_url(
+                        "enrichment:assign-unassigned", get_monday(slot.date)
+                    )
+                    label = format_html('<a href="{}">{}</a>', url, label)
 
                 lines.append((label,))
 

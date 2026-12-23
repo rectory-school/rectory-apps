@@ -324,6 +324,7 @@ def test_advisor_unassigned():
             "slots": [(slot, [student])],
             "base_url": settings.EMAIL_BASE_URL,
             "deadline": slot.editable_until - timedelta(hours=1),
+            "week": slot.date - timedelta(days=slot.date.weekday()),
         },
         subject="You have unassigned advisees",
         to_addresses={AddressPair("Adam Peacock", "example@example.org")},

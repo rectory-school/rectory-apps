@@ -1,5 +1,7 @@
 {% extends "base.html" %}
 
+{% load enrichment_weeks %}
+
 {% block title %}Advisors{% endblock %}
 
 {% block content %}
@@ -16,7 +18,7 @@
             {% for advisor in advisors %}
                 <tr>
                     <th>{{ advisor.full_name }}</th>
-                    <td><a class="btn btn-primary" href="{% url 'enrichment:assign-for-teacher' teacher_id=advisor.pk %}">View Advisees</a></td>
+                    <td><a class="btn btn-primary" href="{% week_url 'enrichment:assign-for-teacher' teacher_id=advisor.pk %}">View Advisees</a></td>
                 </tr>
             {% endfor %}
         </tbody>

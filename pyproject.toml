@@ -75,6 +75,7 @@ module = [
     "enrichment.test_emails",
     "enrichment.test_schedule",
     "enrichment.test_signups",
+    "enrichment.test_weeks",
     "stored_mail.tests",
 ]
 disallow_untyped_defs = false

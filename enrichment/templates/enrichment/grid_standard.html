@@ -1,5 +1,7 @@
 {% extends "base.html" %}
 
+{% load enrichment_weeks %}
+
 {% load static %}
 
 {% block headextra %}
@@ -10,46 +12,26 @@
 {% block content %}
     {% include "enrichment/partial/icons.html" %}
     <h1>{{ title }}</h1>
-    <div class="with-sidebar">
-        <div>
-            <h2>Week of {{ week_of }}</h2>
-            <table class="table slot-grid-table">
-                <thead>
-                    <tr>
-                        <th>Advisee</th>
-                        {% for slot in grid.slots %}
-                            <th>{{ slot.date }}</th>
-                        {% endfor %}
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for row in grid.rows %}
-                        <tr>
-                            <th>{{ row.student.name }}</th>
-                            
-                            {% for slot in row.slots %}
-                                <td>{% include "enrichment/partial/slot_grid_item.html" with data=slot %}</td>
-                            {% endfor %}
-                        </tr>
+    <h2>Week of {{ week_of }} <a class="change-week" href="{% home_url %}">Change week</a></h2>
+    <table class="table slot-grid-table">
+        <thead>
+            <tr>
+                <th>Advisee</th>
+                {% for slot in grid.slots %}
+                    <th>{{ slot.date }}</th>
+                {% endfor %}
+            </tr>
+        </thead>
+        <tbody>
+            {% for row in grid.rows %}
+                <tr>
+                    <th>{{ row.student.name }}</th>
+                    
+                    {% for slot in row.slots %}
+                        <td>{% include "enrichment/partial/slot_grid_item.html" with data=slot %}</td>
                     {% endfor %}
-                </tbody>
-            </table>
-        </div>
-        <div>
-            {% if jump_weeks %}
-                <h3>Jump to</h3>
-                <ul class="list-group">
-                    {% for jump_to, date in jump_weeks %}
-                        <li class="list-group-item">
-                            {% if week_of == date %}
-                                {{ date }}
-                            {% else %}
-                                <a href="{{ jump_to }}">{{ date }}</a>
-                            {% endif %}
-                        </li>
-                    {% endfor %}
-                </ul>
-            {% endif %}
-        </div>
-    </div>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
 {% endblock %}

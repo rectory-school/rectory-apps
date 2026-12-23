@@ -27,6 +27,7 @@ from enrichment.slots import (
     SlotID,
     StudentID,
 )
+from enrichment.weeks import get_monday
 from stored_mail.models import ExtraHeader, OutgoingMessage, RelatedAddress
 
 BASE_URL: str = settings.EMAIL_BASE_URL
@@ -165,6 +166,13 @@ def unassigned_admin(cfg: EmailConfig, slots: set[Slot]) -> Iterable[OutgoingEma
     context = {
         "count": len(unassigned_students),
         "base_url": BASE_URL,
+        # The first week with someone to assign
+        "week": get_monday(
+            min(
+                (slot.date for slot, rows in organized if rows),
+                default=min(slot.date for slot in slots),
+            )
+        ),
         "slots": organized,
     }
 
@@ -219,6 +227,7 @@ def _unassigned_for_advisor(
         - timedelta(hours=1),
         "count": len(unassigned_students),
         "base_url": BASE_URL,
+        "week": get_monday(min(slot.date for slot in context_dict)),
         "slots": context_list,
     }
 

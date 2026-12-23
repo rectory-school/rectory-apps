@@ -107,18 +107,10 @@ main {
     border-top: 0;
 }
 
-.with-sidebar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 2rem;
-}
-
-.with-sidebar > :first-child {
-    flex: 3 1 30rem;
-}
-
-.with-sidebar > :last-child {
-    flex: 1 1 10rem;
+.change-week {
+    margin-left: 0.75rem;
+    font-size: 1rem;
+    font-weight: normal;
 }
 
 /* Home page menu */
@@ -126,6 +118,37 @@ main {
 .menu {
     max-width: 52rem;
     margin: 0 auto;
+}
+
+.week-picker {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+.week-picker details {
+    position: relative;
+}
+
+.week-picker summary {
+    cursor: pointer;
+}
+
+.week-list {
+    position: absolute;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: repeat(4, max-content);
+    gap: 0.5rem 1.5rem;
+    margin: 0.5rem 0 0;
+    padding: 1rem;
+    list-style: none;
+    background: #fff;
+    border: 1px solid #dee2e6;
+}
+
+.week-list a[aria-current] {
+    font-weight: bold;
 }
 
 .menu h2 {

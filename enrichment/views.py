@@ -1,5 +1,4 @@
 import json
-import urllib.parse
 from collections import defaultdict
 from datetime import date, timedelta
 from functools import cached_property
@@ -8,12 +7,11 @@ from typing import Any
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin, PermissionRequiredMixin
 from django.contrib.auth.models import AnonymousUser
-from django.core.exceptions import SuspiciousOperation
 from django.db.models import Q
 from django.http import HttpRequest, HttpResponse, HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.template.defaultfilters import pluralize
-from django.urls import reverse, reverse_lazy
+from django.urls import reverse_lazy
 from django.views import View
 from django.views.decorators.http import require_http_methods
 from django.views.generic import FormView, TemplateView
@@ -34,6 +32,7 @@ from enrichment.slots import (
     SlotID,
     StudentID,
 )
+from enrichment.weeks import current_week, get_monday, home_url, school_year, week_url
 
 
 def _own_advisees(user: User) -> set[Student]:
@@ -65,19 +64,42 @@ def _unassigned(user: User, slots: list[Slot], students: list[Student]) -> set[i
     }
 
 
-class BaseDateMixin(View):
-    def get_base_date(self) -> date:
-        if val := self.request.GET.get("date"):
-            try:
-                return _parse_date(val)
-            except ValueError as exc:
-                raise SuspiciousOperation from exc
+class WeekMixin(View):
+    """A page that shows the week in its URL, or the current week without one"""
 
-        return get_monday()
+    @property
+    def selected_week(self) -> date | None:
+        """The week in the URL, which links from this page need to keep"""
+
+        return self.kwargs.get("week")
+
+    @property
+    def week_of(self) -> date:
+        return self.selected_week or current_week()
 
     @cached_property
     def slots(self) -> list[Slot]:
-        return _week_slots(self.get_base_date())
+        return _week_slots(self.week_of)
+
+    def dispatch(self, request: HttpRequest, *args: Any, **kwargs: Any) -> Any:
+        # One URL per week, however the date in it was come by
+        if (week := self.selected_week) and week != get_monday(week):
+            assert request.resolver_match
+            url = week_url(
+                request.resolver_match.view_name,
+                get_monday(week),
+                **{k: v for k, v in kwargs.items() if k != "week"},
+            )
+            query = request.META.get("QUERY_STRING")
+
+            return HttpResponseRedirect(f"{url}?{query}" if query else url)
+
+        return super().dispatch(request, *args, **kwargs)
+
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        context = {"selected_week": self.selected_week, "week_of": self.week_of}
+
+        return {**context, **kwargs}
 
 
 class AssignAllPermissionRequired(PermissionRequiredMixin):
@@ -106,7 +128,7 @@ class AssignOtherAdviseePermissionRequired(AnyPermissionRequiredMixin):
     )
 
 
-class Index(LoginRequiredMixin, TemplateView):
+class Index(LoginRequiredMixin, WeekMixin, TemplateView):
     template_name = "enrichment/index.html"
 
     # Anyone with one of these has more on the menu than their own advisees
@@ -127,14 +149,20 @@ class Index(LoginRequiredMixin, TemplateView):
         return any(self.request.user.has_perm(perm) for perm in self.menu_permissions)
 
     def get(self, request: HttpRequest, *args: Any, **kwargs: Any) -> HttpResponse:
-        # A menu with only one link on it isn't worth stopping at
-        if not self.has_menu_permission and self.own_advisees:
-            return HttpResponseRedirect(reverse("enrichment:assign"))
+        # A menu with only one link on it isn't worth stopping at, unless they
+        # asked for it, which is how they get to change the week
+        if (
+            "menu" not in request.GET
+            and not self.has_menu_permission
+            and self.own_advisees
+        ):
+            url = week_url("enrichment:assign", self.selected_week)
+            return HttpResponseRedirect(url)
 
         return super().get(request, *args, **kwargs)
 
     def get_counts(self) -> dict[str, Any]:
-        """Unassigned students this week, for the parts of the menu this user sees"""
+        """Unassigned students in the week, for the parts of the menu this user sees"""
 
         user = self.request.user
         assert isinstance(user, User)
@@ -145,7 +173,7 @@ class Index(LoginRequiredMixin, TemplateView):
             "unassigned_count": None,
         }
 
-        if not (slots := _week_slots(get_monday())):
+        if not (slots := self.slots):
             return counts
 
         if self.own_advisees:
@@ -158,21 +186,59 @@ class Index(LoginRequiredMixin, TemplateView):
 
         return counts
 
+    def get_week_picker(self) -> dict[str, Any]:
+        """Links for choosing a week from here on.
+
+        With ?past, the choice is the current school year instead, so that
+        earlier weeks of it can be reached.
+        """
+
+        current = current_week()
+        past = "past" in self.request.GET
+        slot_dates = Slot.objects.values_list("date", flat=True).distinct()
+        weeks = {get_monday(d) for d in slot_dates}
+
+        if past:
+            weeks = {w for w in weeks if school_year(w) == school_year(current)}
+        else:
+            weeks = {w for w in weeks if w >= current}
+
+        choices = sorted(weeks | {current})
+
+        def link(week: date) -> str:
+            # The current week is left out of the URL, so the link doesn't go stale
+            url = home_url(None if week == current else week)
+            return f"{url}&past" if past else url
+
+        # The week being shown needn't be one of the choices
+        earlier = [w for w in choices if w < self.week_of]
+        later = [w for w in choices if w > self.week_of]
+
+        return {
+            "previous_week_url": link(earlier[-1]) if earlier else None,
+            "next_week_url": link(later[0]) if later else None,
+            "current_week_url": None if self.week_of == current else link(current),
+            "weeks": [(week, link(week)) for week in choices],
+        }
+
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         active_advisory_courses = AdvisoryCourse.objects.filter(course__active=True)
         active_advisory_schools = AdvisorySchool.objects.filter(school__active=True)
 
-        return {
+        context = {
             "active_advisory_courses": active_advisory_courses.exists(),
             "active_advisory_schools": active_advisory_schools.exists(),
             "is_advisor": bool(self.own_advisees),
             "has_menu_permission": self.has_menu_permission,
             **self.get_counts(),
-            **super().get_context_data(**kwargs),
+            **self.get_week_picker(),
+            **kwargs,
         }
 
+        return super().get_context_data(**context)
 
-class AssignView(LoginRequiredMixin, BaseDateMixin, TemplateView):
+
+class AssignView(LoginRequiredMixin, WeekMixin, TemplateView):
     """Default assignment view, which is for the user's advisees"""
 
     template_name = "enrichment/grid_standard.html"
@@ -200,51 +266,18 @@ class AssignView(LoginRequiredMixin, BaseDateMixin, TemplateView):
             ),
         )
 
-    def get_base_date(self) -> date:
-        if val := self.request.GET.get("date"):
-            try:
-                return _parse_date(val)
-            except ValueError as exc:
-                raise SuspiciousOperation from exc
-
-        return get_monday()
-
     def get_generator(self) -> GridGenerator:
         return GridGenerator(self.user, self.slots, self.students)
 
     def get(self, request: HttpRequest, *args: Any, **kwargs: Any) -> HttpResponse:
         if not self.students:
-            return HttpResponseRedirect(reverse("home"))
+            return HttpResponseRedirect(home_url(self.selected_week))
 
         return super().get(request, *args, **kwargs)
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         context = super().get_context_data(**kwargs)
-        base_date = self.get_base_date()
-        today = get_monday()
-
-        jump_slots = Slot.objects.all()
-        jump_slots = jump_slots.filter(date__gte=today)
-        jump_slots = jump_slots.filter(date__lt=(today + timedelta(days=180)))
-        jump_slot_dates = {row["date"] for row in jump_slots.values("date")}
-        jump_dates = sorted({get_monday(d) for d in jump_slot_dates})
-
-        current_url = self.request.get_full_path()
-
-        def get_week_jump(d: date) -> tuple[str, date]:
-            url_parts = urllib.parse.urlparse(current_url)
-            query_params = dict(urllib.parse.parse_qsl(url_parts.query))
-            query_params.update({"date": d.strftime("%Y-%m-%d")})
-            encoded_query_params = urllib.parse.urlencode(query_params)
-            new_url_parts = url_parts._replace(query=encoded_query_params)
-
-            return new_url_parts.geturl(), d
-
-        jumps = [get_week_jump(d) for d in jump_dates]
-
-        context["week_of"] = base_date
         context["grid"] = self.get_generator()
-        context["jump_weeks"] = jumps
         context["title"] = self.get_title()
 
         return context
@@ -358,7 +391,7 @@ SKIP_LABELS = {
 }
 
 
-class AdviseeListView(AssignAllPermissionRequired, TemplateView):
+class AdviseeListView(AssignAllPermissionRequired, WeekMixin, TemplateView):
     template_name = "enrichment/advisee_list.html"
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
@@ -377,7 +410,7 @@ class AdviseeListView(AssignAllPermissionRequired, TemplateView):
         return context
 
 
-class AdvisorListView(AssignOtherAdviseePermissionRequired, TemplateView):
+class AdvisorListView(AssignOtherAdviseePermissionRequired, WeekMixin, TemplateView):
     template_name = "enrichment/advisor_list.html"
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
@@ -413,7 +446,7 @@ class AssignByStudentView(AssignAllView):
 
     @cached_property
     def slots(self) -> list[Slot]:
-        date_from = self.get_base_date()
+        date_from = self.week_of
         date_to = date_from + timedelta(days=180)
 
         date_q = Q(date__gte=date_from, date__lte=date_to)
@@ -422,7 +455,7 @@ class AssignByStudentView(AssignAllView):
         return list(slots)
 
 
-class ReportView(PermissionRequiredMixin, BaseDateMixin, TemplateView):
+class ReportView(PermissionRequiredMixin, WeekMixin, TemplateView):
     """A report on where the advisees are going over one week"""
 
     permission_required = "enrichment.view_reports"
@@ -449,7 +482,7 @@ class StudentDestinationsView(ReportView):
         ):
             badly_assigned[signup.slot].append(signup)
 
-        return {
+        context = {
             "by_student": [(row.slot, row.students) for row in grid.pivoted_rows],
             "badly_assigned": [
                 (slot, badly_assigned[slot])
@@ -457,6 +490,8 @@ class StudentDestinationsView(ReportView):
                 if slot in badly_assigned
             ],
         }
+
+        return super().get_context_data(**context, **kwargs)
 
 
 class LocationRostersView(ReportView):
@@ -467,20 +502,19 @@ class LocationRostersView(ReportView):
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         grid = self.get_generator()
 
-        return {
-            "week_of": self.get_base_date().isoformat(),
-            "by_option": [
-                (slot, grid.roster[slot], grid.unassigned_by_slot[slot])
-                for slot in grid.slots
-            ],
-        }
+        by_option = [
+            (slot, grid.roster[slot], grid.unassigned_by_slot[slot])
+            for slot in grid.slots
+        ]
+
+        return super().get_context_data(by_option=by_option, **kwargs)
 
 
 class LocationRostersExportView(ReportView):
     """The location rosters as a spreadsheet"""
 
     def get(self, request: HttpRequest, *args: Any, **kwargs: Any) -> HttpResponse:
-        filename = f"rosters-{self.get_base_date().isoformat()}.xlsx"
+        filename = f"rosters-{self.week_of.isoformat()}.xlsx"
 
         return HttpResponse(
             rosters_workbook(self.get_generator()),
@@ -489,16 +523,6 @@ class LocationRostersExportView(ReportView):
             ),
             headers={"Content-Disposition": f'attachment; filename="{filename}"'},
         )
-
-
-def get_monday(d: date | None = None) -> date:
-    today = date.today()
-    if d:
-        today = d
-
-    # Since Monday is 0 this logic works
-    monday = today - timedelta(days=today.weekday())
-    return monday
 
 
 class AssignInput(BaseModel):
@@ -641,16 +665,6 @@ def assign(request: HttpRequest) -> JsonResponse:
     signup.save()
 
     return JsonResponse({"success": True})
-
-
-def _parse_date(s: str) -> date:
-    parts = s.split("-")
-    if len(parts) != 3:
-        raise ValueError("Date must be in form yyyy-mm-dd")
-
-    year, month, day = map(int, parts)
-
-    return date(year, month, day)
 
 
 def _user_can_assign_student(user: User | AnonymousUser, student: Student) -> bool:

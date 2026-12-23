@@ -1,4 +1,4 @@
-{% load static %}
+{% load static enrichment_weeks %}
 <!DOCTYPE html>
 <html lang="en">
       <head>
@@ -42,7 +42,7 @@
       <body>
             {% csrf_token %}
             <nav class="navbar">
-                  <a class="navbar-brand" href="{% url 'home' %}">Rectory Enrichment</a>
+                  <a class="navbar-brand" href="{% home_url %}">Rectory Enrichment</a>
                   {% if request.user.is_authenticated %}
                         <ul class="navbar-account">
                               {% if request.user.is_staff %}
