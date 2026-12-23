@@ -20,6 +20,11 @@ from core.tracing import traced
 
 UserModel = get_user_model()
 
+# Losing more than this share of the active records of one type stops the sync
+MAX_DEACTIVATED_SHARE = 0.5
+# Unless it is this few, as the share means little for a handful of records
+MIN_DEACTIVATED = 10
+
 # A record from the API, or the attributes to set from one
 type Row = dict[str, Any]
 type Transform = Callable[[Row], Row]
@@ -31,6 +36,10 @@ class SyncNotEnabled(Exception):
 
 class SyncAlreadyRunning(Exception):
     """Another process is running the sync"""
+
+
+class SyncLostRecords(Exception):
+    """Blackbaud left out so many records that something is probably wrong"""
 
 
 class SyncNotConfigured(Exception):
@@ -255,6 +264,33 @@ def _auto_sync[Model: models.SISModel](
     return _inner_sync(model, sis_data, transform)
 
 
+def _check_deactivations[Model: models.SISModel](
+    model: type[Model], sis_data: dict[str, Row], objs_by_id: dict[str, Model]
+) -> None:
+    """Stop before a bad response from Blackbaud makes most records inactive"""
+
+    if settings.BLACKBAUD_ALLOW_MASS_DEACTIVATION:
+        return
+
+    active_ids = {sis_id for sis_id, obj in objs_by_id.items() if obj.active}
+    still_active_ids = {
+        sis_id for sis_id, row in sis_data.items() if row.get("status") == "active"
+    }
+    lost = len(active_ids - still_active_ids)
+
+    if not lost:
+        return
+
+    if not sis_data or (
+        lost > MIN_DEACTIVATED and lost > len(active_ids) * MAX_DEACTIVATED_SHARE
+    ):
+        raise SyncLostRecords(
+            f"This would deactivate {lost} of {len(active_ids)} active "
+            f"{model._meta.verbose_name_plural}. If that is right, run the sync once "
+            "with BLACKBAUD_ALLOW_MASS_DEACTIVATION=true"
+        )
+
+
 @traced
 def _inner_sync[Model: models.SISModel](
     model: type[Model],
@@ -290,6 +326,7 @@ def _inner_sync[Model: models.SISModel](
         .prefetch_related(*many_to_many_fields)
     )
     objs_by_id = {obj.sis_id: obj for obj in objs}
+    _check_deactivations(model, sis_data, objs_by_id)
 
     to_add = sis_data.keys() - objs_by_id.keys()
     to_remove = objs_by_id.keys() - sis_data.keys()
