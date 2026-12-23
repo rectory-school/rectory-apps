@@ -1,10 +1,8 @@
 from collections.abc import Iterable
 
-import humanize
 from django.contrib import admin
 from django.db.models.query import QuerySet
 from django.http.request import HttpRequest
-from django.utils import timezone
 from django.utils.translation import gettext as _
 from solo.admin import SingletonModelAdmin
 
@@ -13,21 +11,8 @@ from . import models
 
 @admin.register(models.SyncConfig)
 class SyncConfigAdmin(SingletonModelAdmin):
-    fields = [
-        "sync_enabled",
-        "sync_asap",
-        "teacher_group",
-        "last_sync_attempt",
-        "get_sync_delay",
-    ]
-    readonly_fields = ["last_sync_attempt", "get_sync_delay"]
-
-    @admin.display(description="Time until next sync")
-    def get_sync_delay(self, obj: models.SyncConfig):
-        if obj.ready_for_sync:
-            return _("ASAP")
-
-        return humanize.naturaldelta(obj.next_sync - timezone.now())
+    fields = ["sync_enabled", "teacher_group", "last_sync_attempt"]
+    readonly_fields = ["last_sync_attempt"]
 
 
 class NoAdd(admin.ModelAdmin):

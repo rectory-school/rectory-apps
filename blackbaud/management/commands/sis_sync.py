@@ -2,12 +2,11 @@
 
 from django.core.management.base import BaseCommand
 
-from blackbaud.models import SyncConfig
-from blackbaud.sync import auto_sync
+from blackbaud.sync import SyncNotEnabled, auto_sync
 
 
 class Command(BaseCommand):
-    help = "Sync with Blackbaud now, regardless of when it last ran"
+    help = "Sync with Blackbaud now"
 
     def add_arguments(self, parser):
         parser.add_argument(
@@ -17,8 +16,7 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **opts):
-        if not (opts["force"] or SyncConfig.get_solo().sync_enabled):
+        try:
+            auto_sync(opts["force"])
+        except SyncNotEnabled:
             self.stdout.write("Blackbaud sync is not currently enabled")
-            return
-
-        auto_sync(True)
