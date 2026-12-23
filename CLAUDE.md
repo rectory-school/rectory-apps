@@ -49,7 +49,7 @@ Other management commands: `make_sample_emails` (renders every enrichment email,
 - `blackbaud`: a read-only mirror of the school's SIS, plus queries over it. Other apps build on these models.
 - `enrichment`: advisors assign their advisees to teachers' options for dated time slots, with scheduled email reports.
 - `stored_mail`: a database-backed outgoing mail queue.
-- `accounts`: an email-keyed `User` (no username), with Google, emailed-link and native login.
+- `accounts`: an email-keyed `User` (no username), with Google and native login.
 - `nav`: template tags for the permission-aware navigation bar.
 
 ### SIS data
@@ -68,11 +68,11 @@ A `Signup` can become invalid after the fact, when its option is later made unav
 
 ### Jobs and email
 
-There is no background worker. DigitalOcean runs two scheduled jobs, which leaves the database idle in between: `sis_sync` on the hour, and `tick` (`core/management/commands/tick.py`) at five past. `tick` turns each due `EmailConfig` into `OutgoingMessage` rows (at most once a day, at a whole hour), and sends the queue, retrying failures on later ticks until `discard_after`. Feature code should queue mail this way rather than send it directly (login links are the exception).
+There is no background worker. DigitalOcean runs two scheduled jobs, which leaves the database idle in between: `sis_sync` on the hour, and `tick` (`core/management/commands/tick.py`) at five past. `tick` turns each due `EmailConfig` into `OutgoingMessage` rows (at most once a day, at a whole hour), and sends the queue, retrying failures on later ticks until `discard_after`. Feature code should queue mail this way rather than send it directly.
 
 ### Logging
 
-The access log (`core/middleware.py`) records the full URL path of each request. If you add a URL with a secret in its path, add its view name to `SECRET_PATH_VIEWS` in `core/telemetry.py`.
+The access log (`core/middleware.py`) records the full URL path of each request, so don't put secrets in URL paths.
 
 In production, logs, traces and metrics also go to Dash0 (`core/telemetry.py`). Don't put names or email addresses in log fields or span attributes; add any field that holds them to `PERSONAL_LOG_FIELDS`.
 

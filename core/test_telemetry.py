@@ -1,6 +1,5 @@
 """Tests for sending telemetry, against a real local OTLP receiver"""
 
-import logging
 import os
 import subprocess
 import sys
@@ -11,7 +10,6 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import pytest
 import requests
 from django.conf import settings
-from django.urls import reverse
 from opentelemetry.proto.collector.logs.v1.logs_service_pb2 import (
     ExportLogsServiceRequest,
 )
@@ -167,12 +165,7 @@ def test_web_requests(tmp_path, receiver):
                     assert time.monotonic() < deadline
                     time.sleep(0.1)
 
-            requests.get(
-                f"{url}/accounts/login/email/sensitive-code/?q=a-student",
-                allow_redirects=False,
-                timeout=10,
-            )
-            requests.get(f"{url}/accounts/login/email/sensitive-code", timeout=10)
+            requests.get(f"{url}/accounts/login/?q=a-student", timeout=10)
         finally:
             server.terminate()
             server.wait(timeout=30)
@@ -181,13 +174,12 @@ def test_web_requests(tmp_path, receiver):
 
     server_spans = [s for s in receiver.spans() if "url.path" in _attributes(s)]
     assert server_spans
-    assert "[redacted]" in {_attributes(s)["url.path"] for s in server_spans}
+    assert "[redacted]" in {_attributes(s).get("url.query") for s in server_spans}
 
     handled = [r for r in receiver.logs() if r.body.string_value == "Request handled"]
     assert {r.trace_id for r in handled} == {s.trace_id for s in server_spans}
 
     sent = b"".join(body for _, _, body in receiver.received)
-    assert b"sensitive-code" not in sent
     assert b"a-student" not in sent
     assert "/aliveness_check" not in {_attributes(s)["url.path"] for s in server_spans}
 
@@ -224,15 +216,3 @@ def test_blackbaud_calls_are_traced(tmp_path, receiver):
         s for s in spans if _attributes(s).get("url.full") == f"{receiver.url}/token"
     ]
     assert call.trace_id == job.trace_id
-
-
-def test_django_log_messages_hide_login_codes(rf, capsys):
-    path = reverse("accounts:login-email", kwargs={"code": "sensitive-code"})
-
-    logging.getLogger("django.request").warning(
-        "Not Found: %s", path, extra={"request": rf.get(path)}
-    )
-
-    out = capsys.readouterr().out
-    assert "Not Found: [redacted]" in out
-    assert "sensitive-code" not in out

@@ -17,17 +17,9 @@ import traceback
 from uuid import uuid4
 
 from django.conf import settings
-from django.urls import Resolver404, resolve
 from loguru import logger
 from opentelemetry import logs, metrics, trace
 from opentelemetry.logs import SeverityNumber
-
-# Views with a secret in the URL path, which is left out of logs and traces.
-# Add the view name of any new one here.
-SECRET_PATH_VIEWS = {
-    # Anyone with the emailed code can log in
-    "accounts:login-email",
-}
 
 # Log fields that hold details about people. They stay in stdout, but are not sent.
 PERSONAL_LOG_FIELDS = {"email", "row"}
@@ -38,31 +30,13 @@ REDACTED = "[redacted]"
 _otel_logger: logs.Logger | None = None
 
 
-def has_secret_path(request) -> bool:
-    if request.resolver_match:
-        return request.resolver_match.view_name in SECRET_PATH_VIEWS
-
-    # Not resolved yet, or not at all. A link that has lost its trailing slash
-    # matches nothing, and gets redirected with its secret still in the path.
-    for path in (request.path_info, f"{request.path_info}/"):
-        try:
-            return resolve(path).view_name in SECRET_PATH_VIEWS
-        except Resolver404:
-            pass
-
-    return False
-
-
 def _scrub_request_span(span, request):
-    """Remove query strings, which can hold search terms, and secret paths"""
+    """Remove query strings, which can hold search terms"""
 
     attributes = span.attributes or {}
 
     if "url.query" in attributes:
         span.set_attribute("url.query", REDACTED)
-
-    if has_secret_path(request):
-        span.set_attribute("url.path", REDACTED)
 
 
 def add_trace_ids(record):
