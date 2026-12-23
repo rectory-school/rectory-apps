@@ -1,5 +1,7 @@
 """Assigning advisees in the browser, through to the reports that follow"""
 
+from datetime import datetime, time
+
 from django.core.management import call_command
 from openpyxl import load_workbook
 from playwright.sync_api import Locator, Page, expect
@@ -107,10 +109,15 @@ def test_assignments_reach_the_reports(
     path = tmp_path / download.value.suggested_filename
     download.value.save_as(path)
     rows = list(load_workbook(path)["Rosters"].iter_rows(min_row=2, values_only=True))
-    assert [(row[0].date(), *row[1:]) for row in rows] == [
-        (school.monday.date, "Edsger Dijkstra", "Gym", "Alan Turing"),
-        (school.monday.date, "Katherine Johnson", "Library", "Grace Hopper"),
-        (school.wednesday.date, "Edsger Dijkstra", "Gym", "Grace Hopper"),
+    # Excel has no dates, only times at midnight
+    monday, wednesday = (
+        datetime.combine(slot.date, time())
+        for slot in (school.monday, school.wednesday)
+    )
+    assert rows == [
+        (monday, "Edsger Dijkstra", "Gym", "Alan Turing"),
+        (monday, "Katherine Johnson", "Library", "Grace Hopper"),
+        (wednesday, "Edsger Dijkstra", "Gym", "Grace Hopper"),
     ]
 
     # The hourly job queues every report
