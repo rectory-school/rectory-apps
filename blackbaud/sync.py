@@ -20,7 +20,7 @@ from core.tracing import traced
 
 UserModel = get_user_model()
 
-# Losing more than this share of the active records of one type stops the sync
+# Losing more than this share of the records in use of one type stops the sync
 MAX_DEACTIVATED_SHARE = 0.5
 # Unless it is this few, as the share means little for a handful of records
 MIN_DEACTIVATED = 10
@@ -264,30 +264,56 @@ def _auto_sync[Model: models.SISModel](
     return _inner_sync(model, sis_data, transform)
 
 
-def _check_deactivations[Model: models.SISModel](
-    model: type[Model], sis_data: dict[str, Row], objs_by_id: dict[str, Model]
+def _get_ids_in_use(model: type[models.SISModel]) -> set[str]:
+    """The SIS IDs of the active records that it would matter to lose
+
+    Blackbaud replaces every course, class and enrollment for each school year, so
+    those only count until their enrollments end.
+    """
+
+    # Any, as only some of the models have the fields used below
+    records: Any = model._default_manager.filter(active=True)
+    current = models.StudentEnrollment.objects.filter(
+        active=True, end_date__gte=timezone.localdate()
+    )
+
+    if model is models.Course:
+        records = records.filter(pk__in=current.values("section__course"))
+    elif model is models.Class:
+        records = records.filter(pk__in=current.values("section"))
+    elif model in (models.StudentEnrollment, models.TeacherEnrollment):
+        records = records.filter(end_date__gte=timezone.localdate())
+
+    return set(records.values_list("sis_id", flat=True))
+
+
+def _check_deactivations(
+    model: type[models.SISModel], sis_data: dict[str, Row]
 ) -> None:
-    """Stop before a bad response from Blackbaud makes most records inactive"""
+    """Stop before a bad response from Blackbaud makes most records inactive
+
+    Enrollments are synced last, so the saved ones still show what was in use.
+    """
 
     if settings.BLACKBAUD_ALLOW_MASS_DEACTIVATION:
         return
 
-    active_ids = {sis_id for sis_id, obj in objs_by_id.items() if obj.active}
-    still_active_ids = {
+    in_use = _get_ids_in_use(model)
+    still_active = {
         sis_id for sis_id, row in sis_data.items() if row.get("status") == "active"
     }
-    lost = len(active_ids - still_active_ids)
+    lost = len(in_use - still_active)
 
     if not lost:
         return
 
     if not sis_data or (
-        lost > MIN_DEACTIVATED and lost > len(active_ids) * MAX_DEACTIVATED_SHARE
+        lost > MIN_DEACTIVATED and lost > len(in_use) * MAX_DEACTIVATED_SHARE
     ):
         raise SyncLostRecords(
-            f"This would deactivate {lost} of {len(active_ids)} active "
-            f"{model._meta.verbose_name_plural}. If that is right, run the sync once "
-            "with BLACKBAUD_ALLOW_MASS_DEACTIVATION=true"
+            f"This would deactivate {lost} of the {len(in_use)} "
+            f"{model._meta.verbose_name_plural} in use. If that is right, run the "
+            "sync once with BLACKBAUD_ALLOW_MASS_DEACTIVATION=true"
         )
 
 
@@ -326,7 +352,7 @@ def _inner_sync[Model: models.SISModel](
         .prefetch_related(*many_to_many_fields)
     )
     objs_by_id = {obj.sis_id: obj for obj in objs}
-    _check_deactivations(model, sis_data, objs_by_id)
+    _check_deactivations(model, sis_data)
 
     to_add = sis_data.keys() - objs_by_id.keys()
     to_remove = objs_by_id.keys() - sis_data.keys()
