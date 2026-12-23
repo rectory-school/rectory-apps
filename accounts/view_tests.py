@@ -76,6 +76,8 @@ def test_social_login_next_url(
         "/admin/",
         "/admin/login/",
         "/enrichment/",
+        "/blackbaud/",
+        "/blackbaud/reports/advisors/",
         "/nope",
     ],
 )
@@ -160,3 +162,64 @@ def test_users_can_be_searched_for_in_the_admin(
     assert [obj.email for obj in response.context["cl"].queryset] == [
         "Pat.Smith@example.org"
     ]
+
+
+@pytest.mark.django_db
+def test_login_page_signs_in_automatically(client: Client, settings, static_files):
+    settings.GOOGLE_OAUTH_CLIENT_ID = "client-id"
+
+    content = client.get(reverse("accounts:login")).content.decode()
+
+    assert 'data-auto_prompt="false"' not in content
+    # Not back to the login page
+    assert 'data-login_uri="http://testserver/accounts/login/?next=/"' in content
+
+
+@pytest.mark.django_db
+def test_rejected_domain_is_explained_and_not_retried(
+    client: Client, monkeypatch, settings, static_files
+):
+    settings.GOOGLE_OAUTH_CLIENT_ID = "client-id"
+    monkeypatch.setattr(views, "allowed_domains", ["school.example"])
+    # Google signs these tokens, so a real one can't be made here
+    monkeypatch.setattr(
+        views.id_token,
+        "verify_oauth2_token",
+        lambda *args: {
+            "given_name": "Test",
+            "family_name": "User",
+            "email": "user@example.org",
+        },
+    )
+
+    response = client.post(
+        reverse("accounts:login"), {"credential": "token"}, follow=True
+    )
+    content = response.content.decode()
+
+    assert "Login is only allowed from school.example" in content
+    assert 'data-auto_prompt="false"' in content
+
+
+@pytest.mark.django_db
+def test_logging_out_stops_automatic_sign_in(
+    client: Client, settings, superuser, static_files
+):
+    settings.GOOGLE_OAUTH_CLIENT_ID = "client-id"
+    client.force_login(superuser)
+    client.get(reverse("accounts:logout"))
+
+    content = client.get(reverse("accounts:login")).content.decode()
+
+    assert 'data-auto_prompt="false"' in content
+
+
+@pytest.mark.django_db
+def test_google_is_only_loaded_on_the_login_page(
+    client: Client, superuser, static_files
+):
+    client.force_login(superuser)
+
+    content = client.get("/").content.decode()
+
+    assert "accounts.google.com" not in content

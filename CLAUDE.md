@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Internal applications for Rectory School (Django 5.2, Python 3.14). This repository is public: never commit secrets or real student or staff data.
+Enrichment management for Rectory School (Django 5.2, Python 3.14). This repository is public: never commit secrets or real student or staff data.
 
 ## Working agreements
 
@@ -53,7 +53,6 @@ Other management commands: `make_sample_emails` (renders every enrichment email,
 - `enrichment`: advisors assign their advisees to teachers' options for dated time slots, with scheduled email reports.
 - `stored_mail`: a database-backed outgoing mail queue.
 - `accounts`: an email-keyed `User` (no username), with Google and native login.
-- `nav`: template tags for the permission-aware navigation bar.
 
 ### SIS data
 

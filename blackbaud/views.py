@@ -1,26 +1,25 @@
-"""General SIS views"""
+"""SIS views, which are served from the admin"""
 
 from collections import defaultdict
 from typing import Any
 
-from django.contrib.auth.mixins import LoginRequiredMixin, PermissionRequiredMixin
+from django.contrib import admin
+from django.contrib.auth.mixins import PermissionRequiredMixin
 from django.views.generic import TemplateView
 
 from blackbaud.advising import get_advisees
 from blackbaud.models import Student, Teacher
 
 
-class Index(LoginRequiredMixin, TemplateView):
-    template_name = "blackbaud/index.html"
-
-
 class AdviseeReport(PermissionRequiredMixin, TemplateView):
-    template_name = "blackbaud/advisee_report.html"
+    template_name = "admin/blackbaud/advisee_report.html"
 
     permission_required = "blackbaud.view_advisor_list_report"
 
     def get_context_data(self, **kwargs: dict[str, Any]) -> dict[str, Any]:
         context = super().get_context_data(**kwargs)
+        context.update(admin.site.each_context(self.request))
+        context["title"] = "Advisee report"
         advisees = get_advisees()
         advisee_list = sorted(
             advisees,

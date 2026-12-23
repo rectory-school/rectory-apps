@@ -1,12 +1,14 @@
 """URLs for enrichment system"""
 
 from django.urls import path
+from django.views.generic import RedirectView
 
 from . import views
 
 app_name = "enrichment"
 urlpatterns = [
-    path("", views.Index.as_view(), name="index"),
+    # The menu moved to the home page
+    path("", RedirectView.as_view(pattern_name="home", permanent=True)),
     path("reports/weekly/", views.WeeklyReportView.as_view(), name="weekly-report"),
     path("assign/", views.AssignView.as_view(), name="assign"),
     path("assign/all/", views.AssignAllView.as_view(), name="assign-all"),

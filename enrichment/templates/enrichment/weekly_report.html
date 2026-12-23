@@ -2,12 +2,6 @@
 
 {% block title %}Enrichment Signups{% endblock %}
 
-{% block breadcrumbs %}
-    <li><a href="{% url 'home' %}">Home</a></li>
-    <li><a href="{% url 'enrichment:index' %}">Enrichment</a></li>
-    <li aria-current="page">Weekly Report</li>
-{% endblock %}
-
 {% block content %}
     {% if badly_assigned %}
         <div class="alert alert-danger" role="alert">

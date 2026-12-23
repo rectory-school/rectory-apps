@@ -1,15 +1,6 @@
 {% extends "base.html" %}
 
-{% load blackbaud %}
-
-{% block breadcrumbs %}
-    <li><a href="{% url 'home' %}">Home</a></li>
-    <li aria-current="page">Enrichment</li>
-{% endblock %}
-
-
 {% block content %}
-    {% is_advisor as user_is_advisor %}
     <h1>Rectory Enrichment</h1>
     {% if not active_advisory_courses %}
         <div class="alert alert-danger" role="alert">
@@ -29,9 +20,13 @@
         </div>
     {% endif %}
 
+    {% if not is_advisor and not has_menu_permission %}
+        <p>You don't have any advisees. If you should, please contact the Technology Department.</p>
+    {% endif %}
+
     <p>
         <ul class="list-group">
-            {% if user_is_advisor %}
+            {% if is_advisor %}
                 <li class="list-group-item">
                     <a href="{% url 'enrichment:assign' %}">Assign my advisees</a>
                 </li>

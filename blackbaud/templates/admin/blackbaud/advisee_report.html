@@ -1,0 +1,39 @@
+{% extends "admin/base_site.html" %}
+
+{% block breadcrumbs %}
+    <div class="breadcrumbs">
+        <a href="{% url 'admin:index' %}">Home</a>
+        &rsaquo; <a href="{% url 'admin:app_list' app_label='blackbaud' %}">Blackbaud</a>
+        &rsaquo; {{ title }}
+    </div>
+{% endblock %}
+
+{% block content %}
+    <h2>Advisee list</h2>
+    <table>
+        <thead>
+            <tr>
+                <th>Advisee</th>
+                <th>Advisor</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for pair in advisee_list %}
+                <tr>
+                    <td>{{ pair.student.display_name }}</td>
+                    <td>{{ pair.teacher.full_name }}</td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <h2>Advisees by advisor</h2>
+    {% for teacher, advisees in advisees_by_advisor %}
+        <h3>{{ teacher }}</h3>
+        <ul>
+            {% for student in advisees %}
+                <li>{{ student.display_name }}</li>
+            {% endfor %}
+        </ul>
+    {% endfor %}
+{% endblock %}

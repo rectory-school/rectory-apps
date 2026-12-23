@@ -46,10 +46,21 @@ class SocialLoginView(TemplateView):
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         context = super().get_context_data()
-        context["disable_auto_login"] = True
         next_parameter = self.request.GET.get(REDIRECT_FIELD_NAME)
         if next_parameter:
             context["next"] = next_parameter
+
+        context["google_oauth_client_id"] = settings.GOOGLE_OAUTH_CLIENT_ID
+        context["google_login_url"] = self.request.build_absolute_uri(
+            reverse("accounts:login")
+        )
+        context["google_redirect_to"] = next_parameter or "/"
+        context["redirect_field_name"] = REDIRECT_FIELD_NAME
+        # Signing someone straight back in would undo logging out
+        context["disable_auto_login"] = (
+            self.request.user.is_authenticated
+            or self.request.session.get(USER_DID_LOGOUT_KEY, False)
+        )
 
         return context
 
@@ -67,9 +78,8 @@ class SocialLoginView(TemplateView):
         email = id_info["email"]
 
         if not _hosted_domain_allowed(id_info):
-            if request.POST.get("from_auto"):
-                request.session[USER_DID_LOGOUT_KEY] = True
-                return HttpResponseRedirect(redirect_to)
+            # Without this, the login page would sign them straight back in
+            request.session[USER_DID_LOGOUT_KEY] = True
 
             if len(allowed_domains) == 1:
                 msg = str(_("Login is only allowed from "))
