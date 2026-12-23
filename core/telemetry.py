@@ -36,8 +36,12 @@ REDACTED = "[redacted]"
 _otel_logger: logs.Logger | None = None
 
 
-def _scrub_request_span(span: Span, request: HttpRequest) -> None:
-    """Remove query strings, which can hold search terms"""
+def _start_request_span(span: Span, request: HttpRequest) -> None:
+    """Start timing, and remove query strings, which can hold search terms"""
+
+    from core.instrumentation import start_cpu_timer
+
+    start_cpu_timer(request)
 
     attributes = span.attributes or {}
 
@@ -146,6 +150,9 @@ def setup() -> None:
     from opentelemetry.instrumentation.django import DjangoInstrumentor
     from opentelemetry.instrumentation.psycopg import PsycopgInstrumentor
     from opentelemetry.instrumentation.requests import RequestsInstrumentor
+    from opentelemetry.instrumentation.system_metrics import (
+        SystemMetricsInstrumentor,
+    )
     from opentelemetry.sdk.logs import LoggerProvider
     from opentelemetry.sdk.logs.export import BatchLogRecordProcessor
     from opentelemetry.sdk.metrics import MeterProvider
@@ -154,9 +161,12 @@ def setup() -> None:
     from opentelemetry.sdk.trace import TracerProvider
     from opentelemetry.sdk.trace.export import BatchSpanProcessor
 
+    from core import instrumentation
+
     resource = Resource.create({"service.instance.id": uuid4().hex})
 
     tracer_provider = TracerProvider(resource=resource)
+    tracer_provider.add_span_processor(instrumentation.CallingCodeProcessor())
     tracer_provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter()))
     trace.set_tracer_provider(tracer_provider)
 
@@ -173,11 +183,23 @@ def setup() -> None:
     # says, while this middleware rejects hosts that aren't allowed
     health_check = "lb_health_check.middleware.AliveCheck"
     DjangoInstrumentor().instrument(
-        request_hook=_scrub_request_span,
+        request_hook=_start_request_span,
+        response_hook=instrumentation.record_cpu_time,
         middleware_position=settings.MIDDLEWARE.index(health_check) + 1,
     )
     PsycopgInstrumentor().instrument()
     RequestsInstrumentor().instrument()
+    instrumentation.instrument_template_responses()
+    # This process only, as the host's figures mean little from inside a container
+    SystemMetricsInstrumentor(
+        config={
+            "process.cpu.time": ["user", "system"],
+            "process.cpu.utilization": None,
+            "process.memory.usage": None,
+            "process.thread.count": None,
+            "cpython.gc.collections": None,
+        }
+    ).instrument()
 
     from core.logging import log_level
 
