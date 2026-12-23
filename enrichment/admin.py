@@ -157,6 +157,7 @@ class OptionAdmin(admin.ModelAdmin[models.Option]):
             {
                 "fields": (
                     "admin_only",
+                    "suppress_emails",
                     "only_available_on",
                     "not_available_on",
                 ),

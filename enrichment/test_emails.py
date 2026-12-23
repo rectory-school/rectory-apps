@@ -22,6 +22,7 @@ from enrichment.models import (
     EmailConfig,
     Option,
     RelatedAddress,
+    Signup,
     Slot,
 )
 
@@ -427,6 +428,83 @@ def _basic_setup():
     option.save()
 
     return teacher, student, slot
+
+
+def _signup_setup() -> tuple[Signup, Slot]:
+    """A student signed up for a suppressed option, and a second, later slot"""
+
+    teacher, student, _ = _basic_setup()
+    option = Option.objects.get()
+    option.suppress_emails = True
+    option.save()
+
+    first = Slot.objects.create(date=date.today() + timedelta(days=1))
+    second = Slot.objects.create(date=date.today() + timedelta(days=2))
+    signup = Signup.objects.create(
+        slot=first, student=student, option=option, admin_locked=False
+    )
+
+    return signup, second
+
+
+def _messages(report: str, slots: int = 1) -> list[OutgoingEmail]:
+    """The emails for a report covering the given number of days from tomorrow"""
+
+    cfg = EmailConfig.objects.create(
+        report=report,
+        start=1,
+        end=slots,
+        time=time(11),
+        monday=True,
+        tuesday=True,
+        wednesday=True,
+        thursday=True,
+        friday=True,
+        saturday=True,
+        sunday=True,
+    )
+
+    return list(get_outgoing_messages(cfg, date.today()))
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("report", ["advisee_signups", "facilitator_signups"])
+def test_suppressed_option_sends_no_email(report: str):
+    _signup_setup()
+
+    assert _messages(report) == []
+
+
+@pytest.mark.django_db
+def test_advisee_email_only_covers_unsuppressed_slots():
+    signup, second = _signup_setup()
+
+    (message,) = _messages("advisee_signups", slots=2)
+
+    assert [slot.id for slot, _ in message.context["slots"]] == [second.pk]
+    assert signup.slot.date.strftime("%A, %B %d") not in message.subject
+    assert second.date.strftime("%A, %B %d") in message.subject
+
+
+@pytest.mark.django_db
+def test_facilitator_email_leaves_out_suppressed_option():
+    signup, _ = _signup_setup()
+    other = Option.objects.create(teacher=signup.option.teacher, location="Library")
+
+    (message,) = _messages("facilitator_signups")
+
+    assert [entry.option.id for entry in message.context["entries"]] == [other.pk]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("report", ["advisor_signups", "all_signups"])
+def test_other_reports_include_suppressed_option(report: str):
+    _signup_setup()
+
+    (message,) = _messages(report)
+
+    assert "Jimmy Neutron" in message.message_text
+    assert "Adam Peacock" in message.message_text
 
 
 @pytest.mark.parametrize(("input", "expected"), COMMA_LIST_EXPECTATIONS)
