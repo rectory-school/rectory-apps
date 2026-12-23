@@ -13,7 +13,6 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.db import transaction
-from django.db.models.functions import Upper
 from django.utils import timezone
 from django.utils.dateparse import parse_date
 from loguru import logger
@@ -237,12 +236,10 @@ def _reconcile_teacher_group(
 
     teachers = [obj for obj in teachers if obj.active and _has_valid_email(obj)]
 
-    sis_teachers_by_email = {obj.email.upper(): obj for obj in teachers if obj.active}
+    sis_teachers_by_email = {obj.email.lower(): obj for obj in teachers if obj.active}
     users_by_email: dict[str, User] = {
-        obj.email.upper(): obj
-        for obj in UserModel.objects.alias(email_upper=Upper("email")).filter(
-            email_upper__in=sis_teachers_by_email.keys()
-        )
+        obj.email.lower(): obj
+        for obj in UserModel.objects.filter(email__in=sis_teachers_by_email.keys())
     }
 
     # Ensure all users exist

@@ -142,3 +142,21 @@ def test_social_login_ignores_email_case(client: Client, monkeypatch, settings):
 
     assert auth.get_user(client) == user
     assert User.objects.count() == 1
+
+
+@pytest.mark.django_db
+def test_users_can_be_searched_for_in_the_admin(
+    client: Client, superuser, static_files
+):
+    """Postgres only allows this on a case-insensitive column from version 18"""
+
+    superuser.is_staff = True
+    superuser.save()
+    User.objects.create(email="Pat.Smith@example.org")
+    client.force_login(superuser)
+
+    response = client.get(reverse("admin:accounts_user_changelist"), {"q": "SMITH@"})
+
+    assert [obj.email for obj in response.context["cl"].queryset] == [
+        "Pat.Smith@example.org"
+    ]

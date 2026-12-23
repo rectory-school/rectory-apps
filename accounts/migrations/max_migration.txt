@@ -1,1 +1,1 @@
-0008_user_email_ci_unique
+0008_case_insensitive_user_email

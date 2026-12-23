@@ -87,7 +87,7 @@ class SocialLoginView(TemplateView):
 
         try:
             #  pylint: disable=invalid-name
-            user = UserModel.objects.with_email(email).get()
+            user = UserModel.objects.get(email=email)
 
             if not user.is_active:
                 return JsonResponse(
@@ -184,7 +184,7 @@ def _hosted_domain_allowed(id_info: dict) -> bool:
     if hosted_domain in allowed_domains:
         return True
 
-    if UserModel.objects.with_email(email).filter(allow_google_hd_bypass=True).exists():
+    if UserModel.objects.filter(email=email, allow_google_hd_bypass=True).exists():
         logger.bind(
             email=email,
             hosted_domain=hosted_domain,
