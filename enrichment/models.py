@@ -101,6 +101,16 @@ class Option(models.Model):
         help_text="If this option should only be assignable by admin users",
     )
 
+    suppress_emails = models.BooleanField(
+        default=False,
+        db_default=False,
+        help_text=(
+            "Don't email advisees or the facilitator about this option, for standing "
+            "commitments such as sports practice. Advisors and the full signup report "
+            "still include it."
+        ),
+    )
+
     only_available_on = models.ManyToManyField(
         Slot,
         help_text="An exclusive list of slots this option should be available on",

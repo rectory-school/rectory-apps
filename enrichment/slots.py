@@ -70,6 +70,7 @@ class GridOption(NamedTuple):
     start_date: date
     end_date: date | None
     admin_only: bool
+    suppress_emails: bool
     # These hold every slot configured on the option, not just the slots in the
     # grid. Otherwise, an option that is exclusive to slots outside of the grid
     # would look like it has no restrictions at all.
@@ -445,6 +446,7 @@ class GridGenerator:
                 start_date=obj.start_date,
                 end_date=obj.end_date,
                 admin_only=obj.admin_only,
+                suppress_emails=obj.suppress_emails,
                 exclude_from=frozenset(not_available_on_ids),
                 only_available_on=frozenset(only_available_on_ids),
                 location_overrides=frozendict(location_overrides_by_id),  # type: ignore

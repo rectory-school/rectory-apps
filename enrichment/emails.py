@@ -267,10 +267,6 @@ def advisee_signups(cfg: EmailConfig, slots: set[Slot]) -> Iterable[OutgoingEmai
 
     grid = GridGenerator(None, ordered_slots, list(advisors_by_advisee.keys()))
 
-    dates = sorted({obj.date for obj in slots})
-    subject_dates = comma_format_list([d.strftime("%A, %B %d") for d in dates])
-    subject = f"Enrichment assignment for {subject_dates}"
-
     for advisee in advisors_by_advisee.keys():
         organized: list[tuple[GridSlot, CurrentSelection | None]] = []
         grid_student = grid.students_by_id[StudentID(advisee.pk)]
@@ -278,7 +274,18 @@ def advisee_signups(cfg: EmailConfig, slots: set[Slot]) -> Iterable[OutgoingEmai
         for slot in ordered_slots:
             grid_slot = grid.slots_by_id[SlotID(slot.pk)]
             key = (grid_student, grid_slot)
-            organized.append((grid_slot, grid.grid_row_slots[key].valid_selection))
+            selection = grid.grid_row_slots[key].valid_selection
+
+            if selection and selection.current_option.suppress_emails:
+                continue
+
+            organized.append((grid_slot, selection))
+
+        if not organized:
+            continue
+
+        dates = sorted({grid_slot.date for grid_slot, _ in organized})
+        subject_dates = comma_format_list([d.strftime("%A, %B %d") for d in dates])
 
         to_pair = AddressPair(advisee.display_name, advisee.email)
         reply_to_pairs = {
@@ -288,7 +295,7 @@ def advisee_signups(cfg: EmailConfig, slots: set[Slot]) -> Iterable[OutgoingEmai
             cfg=cfg,
             template_name="advisee_signups",
             context={"student": advisee, "slots": organized},
-            subject=subject,
+            subject=f"Enrichment assignment for {subject_dates}",
             to_addresses={to_pair},
             reply_to_addresses=reply_to_pairs,
         )
@@ -367,6 +374,9 @@ def facilitator_signups(cfg: EmailConfig, slots: set[Slot]) -> Iterable[Outgoing
     entries_by_teacher: dict[GridTeacher, list[RosterEntry]] = {}
     for entries in grid.roster.values():
         for entry in entries:
+            if entry.option.suppress_emails:
+                continue
+
             entries_by_teacher.setdefault(entry.option.teacher, []).append(entry)
 
     for teacher, teacher_entries in entries_by_teacher.items():
