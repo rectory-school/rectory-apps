@@ -7,13 +7,16 @@ It does nothing unless GITHUB_STEP_SUMMARY is set, as it is in every Actions ste
 import html
 import os
 
+# Imported at runtime, as pytest evaluates the hooks' annotations
+from pytest import CollectReport, TerminalReporter, TestReport
+
 # GitHub rejects a step's whole summary if it is over 1 MiB
 MAX_SUMMARY_BYTES = 1_000_000
 # The end of a traceback says what went wrong, so the start is what gets cut
 MAX_TRACEBACK_CHARS = 20_000
 
 
-def _entry(report) -> str:
+def _entry(report: TestReport | CollectReport) -> str:
     name = html.escape(report.nodeid)
 
     # Errors outside the test itself happen while collecting, setting up or
@@ -31,7 +34,7 @@ def _entry(report) -> str:
     )
 
 
-def pytest_terminal_summary(terminalreporter):
+def pytest_terminal_summary(terminalreporter: TerminalReporter) -> None:
     path = os.environ.get("GITHUB_STEP_SUMMARY")
     reports = [
         *terminalreporter.stats.get("failed", []),

@@ -27,6 +27,9 @@ jobs:
       - name: Lint
         if: ${{ !cancelled() }}
         run: uv run ruff check .
+      - name: Check types
+        if: ${{ !cancelled() }}
+        run: uv run mypy
       - name: Check for hanging migrations
         if: ${{ !cancelled() }}
         run: uv run python manage.py makemigrations --dry-run --check

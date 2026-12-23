@@ -1,5 +1,9 @@
 import os
 
+# Imported at runtime, as gunicorn evaluates the hooks' annotations
+from gunicorn.arbiter import Arbiter
+from gunicorn.workers.base import Worker
+
 wsgi_app = "core.wsgi:application"
 bind = ":8000"
 
@@ -14,7 +18,7 @@ if os.path.isdir("/dev/shm"):
 logger_class = "core.logging.GunicornLogger"
 
 
-def post_fork(server, worker):
+def post_fork(server: Arbiter, worker: Worker) -> None:
     # Imported here, after gunicorn has put the app on the path
     from core import telemetry
 

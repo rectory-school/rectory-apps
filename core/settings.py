@@ -14,16 +14,13 @@ from email.utils import parseaddr
 from pathlib import Path
 from secrets import token_hex
 
+import django_stubs_ext
 import environ
 
 from core.logging import configure_logging, log_level
 
-try:
-    import django_stubs_ext
-
-    django_stubs_ext.monkeypatch()  # This is for nicer typing
-except ImportError:
-    ...
+# Lets Django classes be subscripted, such as admin.ModelAdmin[Slot]
+django_stubs_ext.monkeypatch()
 
 env = environ.Env()
 

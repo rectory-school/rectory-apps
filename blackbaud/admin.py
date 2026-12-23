@@ -1,9 +1,12 @@
 from collections.abc import Iterable
+from typing import Any
 
 from django.contrib import admin
+from django.db.models import Model
 from django.db.models.query import QuerySet
 from django.http.request import HttpRequest
 from django.utils.translation import gettext as _
+from django_stubs_ext import StrOrPromise
 from solo.admin import SingletonModelAdmin
 
 from . import models
@@ -18,21 +21,25 @@ class SyncConfigAdmin(SingletonModelAdmin):
 class NoAdd(admin.ModelAdmin):
     """Block addition"""
 
-    def has_add_permission(self, request):
+    def has_add_permission(self, request: HttpRequest) -> bool:
         return False
 
 
 class NoDelete(admin.ModelAdmin):
     """Block deletion"""
 
-    def has_delete_permission(self, request, obj=None):
+    def has_delete_permission(
+        self, request: HttpRequest, obj: Model | None = None
+    ) -> bool:
         return False
 
 
 class NoChange(admin.ModelAdmin):
     """Block changes"""
 
-    def has_change_permission(self, request, obj=None):
+    def has_change_permission(
+        self, request: HttpRequest, obj: Model | None = None
+    ) -> bool:
         return False
 
 
@@ -41,13 +48,15 @@ class ChangeOnly(NoAdd, NoDelete):
 
     editable_fields: set[str] = set()
 
-    def get_fields(self, request, obj=None):
+    def get_fields(self, request: HttpRequest, obj: Model | None = None) -> list[Any]:
         if self.fields:
-            return self.fields
+            return list(self.fields)
 
-        return [f.attname for f in obj._meta.fields if not f.auto_created]
+        return [f.attname for f in self.model._meta.fields if not f.auto_created]
 
-    def get_readonly_fields(self, request, obj):
+    def get_readonly_fields(
+        self, request: HttpRequest, obj: Model | None = None
+    ) -> list[str]:
         fields = set(self.get_fields(request, obj))
         return list(fields - self.editable_fields)
 
@@ -69,13 +78,17 @@ class HonorificIsBlankFilter(admin.SimpleListFilter):
     title = "honorific"
     parameter_name = "honorific_status"
 
-    def lookups(self, request, model_admin):
+    def lookups(
+        self, request: HttpRequest, model_admin: admin.ModelAdmin
+    ) -> Iterable[tuple[str, StrOrPromise]]:
         return (
             ("exists", _("Has honorific")),
             ("empty", _("Lacks honorific")),
         )
 
-    def queryset(self, request, queryset):
+    def queryset(
+        self, request: HttpRequest, queryset: QuerySet[models.Teacher]
+    ) -> QuerySet[models.Teacher]:
         if self.value() == "exists":
             return queryset.exclude(honorific="")
 
@@ -120,10 +133,10 @@ class UsedForAdvisoryFilter(admin.SimpleListFilter):
     def lookups(
         self,
         request: HttpRequest,
-        queryset: QuerySet[models.Course],
-    ) -> Iterable[tuple[str, str]] | None:
+        model_admin: admin.ModelAdmin,
+    ) -> Iterable[tuple[str, StrOrPromise]]:
         del request
-        del queryset
+        del model_admin
         return (
             (UsedForAdvisoryFilter._true, _("Advisory")),
             (UsedForAdvisoryFilter._false, _("Not advisory")),
@@ -152,7 +165,7 @@ class CourseAdmin(ReadOnly, admin.ModelAdmin):
     ]
 
     @admin.display(description="Used for advisory", boolean=True)
-    def used_for_advisory(self, obj: models.Course):
+    def used_for_advisory(self, obj: models.Course) -> bool:
         try:
             _ = obj.advisory_course
             return True
@@ -167,7 +180,7 @@ class ClassAdmin(ReadOnly, admin.ModelAdmin):
 
 
 @admin.register(models.TeacherEnrollment)
-class TeacherEnrollmentAdmin(ReadOnly, admin.ModelAdmin):
+class TeacherEnrollmentAdmin(ReadOnly, admin.ModelAdmin[models.TeacherEnrollment]):
     search_fields = [
         "teacher__given_name",
         "teacher__family_name",
@@ -175,7 +188,7 @@ class TeacherEnrollmentAdmin(ReadOnly, admin.ModelAdmin):
     ]
     list_filter = ["section__course"]
 
-    def get_queryset(self, request):
+    def get_queryset(self, request: HttpRequest) -> QuerySet[models.TeacherEnrollment]:
         return (
             super()
             .get_queryset(request)
@@ -184,7 +197,7 @@ class TeacherEnrollmentAdmin(ReadOnly, admin.ModelAdmin):
 
 
 @admin.register(models.StudentEnrollment)
-class StudentEnrollmentAdmin(ReadOnly, admin.ModelAdmin):
+class StudentEnrollmentAdmin(ReadOnly, admin.ModelAdmin[models.StudentEnrollment]):
     search_fields = [
         "student__given_name",
         "student__family_name",
@@ -192,7 +205,7 @@ class StudentEnrollmentAdmin(ReadOnly, admin.ModelAdmin):
     ]
     list_filter = ["section__course"]
 
-    def get_queryset(self, request):
+    def get_queryset(self, request: HttpRequest) -> QuerySet[models.StudentEnrollment]:
         return (
             super()
             .get_queryset(request)
@@ -201,17 +214,17 @@ class StudentEnrollmentAdmin(ReadOnly, admin.ModelAdmin):
 
 
 @admin.register(models.AdvisoryCourse)
-class AdvisoryClassAdmin(admin.ModelAdmin):
+class AdvisoryClassAdmin(admin.ModelAdmin[models.AdvisoryCourse]):
     """Advisory class admin"""
 
     autocomplete_fields = ["course"]
     list_display = ["course_sis_id", "course_title", "course_active"]
     raw_id_fields = ["course"]
 
-    def get_queryset(self, request):
+    def get_queryset(self, request: HttpRequest) -> QuerySet[models.AdvisoryCourse]:
         return super().get_queryset(request).select_related("course")
 
-    def has_change_permission(  # type: ignore
+    def has_change_permission(
         self,
         request: HttpRequest,
         obj: models.AdvisoryCourse | None = None,
@@ -235,13 +248,17 @@ class AdvisoryClassAdmin(admin.ModelAdmin):
 
 
 @admin.register(models.PreferredTeacherExclusion)
-class PreferredTeacherExclusionAdmin(admin.ModelAdmin):
+class PreferredTeacherExclusionAdmin(
+    admin.ModelAdmin[models.PreferredTeacherExclusion]
+):
     """Preferred teacher exclusion admin"""
 
     autocomplete_fields = ["course"]
     list_display = ["course_sis_id", "course_title", "course_active"]
 
-    def get_queryset(self, request):
+    def get_queryset(
+        self, request: HttpRequest
+    ) -> QuerySet[models.PreferredTeacherExclusion]:
         return super().get_queryset(request).select_related("course")
 
     @admin.display(description="Course active", boolean=True)
@@ -258,13 +275,13 @@ class PreferredTeacherExclusionAdmin(admin.ModelAdmin):
 
 
 @admin.register(models.AdvisorySchool)
-class AdvisorySchoolAdmin(admin.ModelAdmin):
+class AdvisorySchoolAdmin(admin.ModelAdmin[models.AdvisorySchool]):
     """Advisory school admin"""
 
     autocomplete_fields = ["school"]
     list_display = ["__str__", "school_active"]
 
-    def has_change_permission(  # type: ignore
+    def has_change_permission(
         self,
         request: HttpRequest,
         obj: models.AdvisorySchool | None = None,

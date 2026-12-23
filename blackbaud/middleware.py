@@ -1,13 +1,16 @@
+from collections.abc import Callable
+
+from django.http import HttpRequest, HttpResponse
 from django.utils.functional import SimpleLazyObject
 
 from blackbaud.models import Student, Teacher
 
 
 class AcademicRequestMiddleware:
-    def __init__(self, get_response):
+    def __init__(self, get_response: Callable[[HttpRequest], HttpResponse]):
         self.get_response = get_response
 
-    def __call__(self, request):
+    def __call__(self, request: HttpRequest) -> HttpResponse:
         def get_student() -> Student | None:
             if request.user.is_anonymous:
                 return None
@@ -20,7 +23,8 @@ class AcademicRequestMiddleware:
 
             return Teacher.objects.filter(email=request.user.email).first()
 
-        request.student = SimpleLazyObject(get_student)
-        request.teacher = SimpleLazyObject(get_teacher)
+        # setattr, as these aren't attributes HttpRequest is declared with
+        setattr(request, "student", SimpleLazyObject(get_student))
+        setattr(request, "teacher", SimpleLazyObject(get_teacher))
 
         return self.get_response(request)

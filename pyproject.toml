@@ -33,6 +33,7 @@ dependencies = [
     "opentelemetry-instrumentation-django>=0.67b2",
     "opentelemetry-instrumentation-psycopg>=0.67b2",
     "opentelemetry-instrumentation-requests>=0.67b2",
+    "django-stubs-ext~=5.2.9",
 ]
 
 [tool.django-stubs]
@@ -41,20 +42,67 @@ django_settings_module = "core.settings"
 
 [tool.mypy]
 plugins = ["mypy_django_plugin.main"]
+files = ["."]
+check_untyped_defs = true
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+
+# Tests and migrations are still checked, but don't need annotations. mypy can't
+# match part of a module name, so each test module is listed.
+[[tool.mypy.overrides]]
+module = [
+    "*.migrations.*",
+    "accounts.view_tests",
+    "blackbaud.test_advising",
+    "blackbaud.test_sis_sync_command",
+    "blackbaud.test_students",
+    "blackbaud.test_sync",
+    "conftest",
+    "core.test_admin_actions",
+    "core.test_gunicorn_conf",
+    "core.test_home",
+    "core.test_logging",
+    "core.test_pytest_step_summary",
+    "core.test_sample",
+    "core.test_telemetry",
+    "core.test_tick",
+    "enrichment.test_admin",
+    "enrichment.test_bulk",
+    "enrichment.test_emails",
+    "enrichment.test_schedule",
+    "enrichment.test_signups",
+    "nav.test_nav_tags",
+    "stored_mail.tests",
+]
+disallow_untyped_defs = false
+disallow_incomplete_defs = false
+
+# Libraries that ship without type information
+[[tool.mypy.overrides]]
+module = [
+    "django_node_assets.*",
+    "django_safemigrate.*",
+    "environ.*",
+    "hijack.*",
+    "premailer.*",
+    "simple_history.*",
+]
+ignore_missing_imports = true
 
 [dependency-groups]
 dev = [
     "ruff>=0.12.0",
     "django-debug-toolbar>=6.0.0",
-    "django-stubs>=5.2.2",
-    "django-stubs-ext>=5.2.2",
     "djlint>=1.36.4",
     "ipython>=9.5.0",
-    "mypy>=1.17.1",
     "pytest>=8.4.1",
     "pytest-django>=4.11.1",
     "rope>=1.14.0",
-    "types-requests>=2.32.4.20250809",
+    "django-stubs[compatible-mypy]~=5.2.9",
+    "types-requests>=2.32.4",
+    "types-gunicorn>=27.0.1.20261220",
 ]
 
 [tool.ruff]

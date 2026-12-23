@@ -79,7 +79,6 @@ def test_basic_student_teacher():
     student_enrollment.active = True
     student_enrollment.student = student
     student_enrollment.section = algebra_class
-    student_enrollment.teacher = teacher
     student_enrollment.school = middle_school
     student_enrollment.begin_date = jan_1
     student_enrollment.end_date = june_1
@@ -172,7 +171,6 @@ def test_teacher_removed_on_date():
     student_enrollment.active = True
     student_enrollment.student = student
     student_enrollment.section = algebra_class
-    student_enrollment.teacher = adam
     student_enrollment.school = middle_school
     student_enrollment.begin_date = jan_1
     student_enrollment.end_date = june_1

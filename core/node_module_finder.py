@@ -1,4 +1,4 @@
-import django_node_assets.finders  # type: ignore
+import django_node_assets.finders
 
 INCLUDE_PATTERNS = {"*.map"}
 

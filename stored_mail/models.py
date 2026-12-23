@@ -3,10 +3,12 @@
 import email.message
 import email.utils
 from email.headerregistry import Address
+from typing import Any
 from uuid import uuid4
 
 from django.conf import settings
 from django.core.mail import EmailMessage, EmailMultiAlternatives
+from django.core.mail.backends.base import BaseEmailBackend
 from django.db import models
 
 FIELD_OPTIONS = (
@@ -37,7 +39,7 @@ class OutgoingMessage(models.Model):
     last_send_attempt = models.DateTimeField(null=True, db_index=True)
     discard_after = models.DateTimeField()
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"Message {self.pk}"
 
     @property
@@ -50,7 +52,9 @@ class OutgoingMessage(models.Model):
 
         return f"{self.unique_id}@{domain}"
 
-    def get_django_email(self, connection=None) -> EmailMessage:
+    def get_django_email(
+        self, connection: BaseEmailBackend | None = None
+    ) -> EmailMessage:
         """Get a Django email message"""
 
         message_id = self.message_id
@@ -65,7 +69,7 @@ class OutgoingMessage(models.Model):
 
         # Constructors are the same for both emails and email alternatives,
         # so do a little meta-programming and extract the commonalities
-        kwargs = {
+        kwargs: dict[str, Any] = {
             "from_email": email.utils.formataddr((self.from_name, self.from_address)),
             "subject": self.subject,
             "body": self.text,
@@ -113,7 +117,7 @@ class RelatedAddress(models.Model):
     class Meta:
         unique_together = (("address", "message", "field"),)
 
-    def __str__(self):
+    def __str__(self) -> str:
         if not self.name:
             return self.address
 
@@ -146,5 +150,5 @@ class ExtraHeader(models.Model):
     class Meta:
         unique_together = (("message", "key"),)
 
-    def __str__(self):
+    def __str__(self) -> str:
         return self.key

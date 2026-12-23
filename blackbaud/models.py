@@ -19,7 +19,7 @@ class SyncConfig(SingletonModel):
         null=True,
     )
 
-    def __str__(self):
+    def __str__(self) -> str:
         return _("Blackbaud sync config")
 
 
@@ -36,7 +36,7 @@ class SISModel(models.Model):
 class School(SISModel):
     name = models.CharField(max_length=4096)
 
-    def __str__(self):
+    def __str__(self) -> str:
         return self.name
 
 
@@ -51,19 +51,19 @@ class Teacher(SISModel):
     class Meta:
         ordering = ["family_name", "given_name"]
 
-    def __str__(self):
+    def __str__(self) -> str:
         return self.full_name
 
     @property
-    def full_name(self):
+    def full_name(self) -> str:
         return f"{self.given_name} {self.family_name}"
 
     @property
-    def last_name_first(self):
+    def last_name_first(self) -> str:
         return f"{self.family_name}, {self.given_name}"
 
     @property
-    def formal_name(self):
+    def formal_name(self) -> str:
         if self.formal_name_override:
             return self.formal_name_override
 
@@ -82,11 +82,11 @@ class Student(SISModel):
     grade = models.CharField(max_length=256)
     schools = models.ManyToManyField(School)
 
-    def __str__(self):
+    def __str__(self) -> str:
         return self.display_name
 
     @property
-    def display_name(self):
+    def display_name(self) -> str:
         if self.nickname:
             return f"{self.nickname} {self.family_name}"
 
@@ -108,7 +108,7 @@ class Course(SISModel):
     class Meta:
         ordering = ["title"]
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"{self.title} ({self.sis_id})"
 
 
@@ -117,14 +117,18 @@ class Class(SISModel):
     course = models.ForeignKey(Course, on_delete=models.DO_NOTHING)
     school = models.ForeignKey(School, on_delete=models.DO_NOTHING)
 
-    teachers = models.ManyToManyField(Teacher, through="TeacherEnrollment")
-    students = models.ManyToManyField(Student, through="StudentEnrollment")
+    teachers: models.ManyToManyField[Teacher, TeacherEnrollment] = (
+        models.ManyToManyField(Teacher, through="TeacherEnrollment")
+    )
+    students: models.ManyToManyField[Student, StudentEnrollment] = (
+        models.ManyToManyField(Student, through="StudentEnrollment")
+    )
 
     class Meta:
         verbose_name_plural = "classes"
         ordering = ["course__title", "title"]
 
-    def __str__(self):
+    def __str__(self) -> str:
         return self.title
 
 
@@ -144,7 +148,7 @@ class TeacherEnrollment(SISModel):
     begin_date = models.DateField()
     end_date = models.DateField()
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"{self.section}: {self.teacher}"
 
 
@@ -164,7 +168,7 @@ class StudentEnrollment(SISModel):
     begin_date = models.DateField()
     end_date = models.DateField()
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"{self.section}: {self.student}"
 
 
@@ -184,7 +188,7 @@ class AdvisoryCourse(models.Model):
         ordering = ["course"]
         permissions = (("view_advisor_list_report", "Can view advisor list reports"),)
 
-    def __str__(self):
+    def __str__(self) -> str:
         return str(self.course)
 
 
@@ -203,7 +207,7 @@ class PreferredTeacherExclusion(models.Model):
     class Meta:
         ordering = ["course"]
 
-    def __str__(self):
+    def __str__(self) -> str:
         return str(self.course)
 
 
@@ -222,5 +226,5 @@ class AdvisorySchool(models.Model):
     class Meta:
         ordering = ["school"]
 
-    def __str__(self):
+    def __str__(self) -> str:
         return str(self.school)

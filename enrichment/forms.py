@@ -46,17 +46,23 @@ class BulkAssignForm(forms.Form):
         if not user.has_perm("enrichment.use_admin_only_options"):
             options = options.filter(admin_only=False)
 
-        self.fields["option"].queryset = options
+        option_field = self.fields["option"]
+        assert isinstance(option_field, forms.ModelChoiceField)
+        option_field.queryset = options
 
         advisee_ids = {pair.student.pk for pair in get_advisees()}
-        self.fields["students"].queryset = Student.objects.filter(
-            pk__in=advisee_ids
-        ).order_by("family_name", "nickname", "given_name")
+        students_field = self.fields["students"]
+        assert isinstance(students_field, StudentsField)
+        students_field.queryset = Student.objects.filter(pk__in=advisee_ids).order_by(
+            "family_name", "nickname", "given_name"
+        )
 
         # Only offer the days that enrichment currently runs on
         upcoming = Slot.objects.filter(date__gte=today).values_list("date", flat=True)
         weekdays = {day.weekday() for day in upcoming}
-        self.fields["weekdays"].choices = [
+        weekdays_field = self.fields["weekdays"]
+        assert isinstance(weekdays_field, forms.TypedMultipleChoiceField)
+        weekdays_field.choices = [
             choice for choice in WEEKDAY_CHOICES if choice[0] in weekdays
         ]
         self.fields["weekdays"].initial = sorted(weekdays)
@@ -66,7 +72,7 @@ class BulkAssignForm(forms.Form):
             del self.fields["admin_lock"]
 
     def clean(self) -> dict[str, Any]:
-        data = super().clean()
+        data = super().clean() or self.cleaned_data
 
         start, end = data.get("start_date"), data.get("end_date")
         if start and end and data.get("weekdays"):

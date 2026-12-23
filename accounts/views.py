@@ -7,7 +7,7 @@ from django.contrib import messages
 from django.contrib.auth import REDIRECT_FIELD_NAME, get_user_model, login
 from django.contrib.auth import logout as auth_logout
 from django.contrib.auth.views import LoginView
-from django.http import HttpRequest, JsonResponse
+from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.http.response import HttpResponseBase, HttpResponseRedirect
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -53,7 +53,7 @@ class SocialLoginView(TemplateView):
 
         return context
 
-    def post(self, request: HttpRequest):
+    def post(self, request: HttpRequest) -> HttpResponse:
         """Handle the sign in token"""
 
         redirect_to = _get_next_url(request, "/")
@@ -137,7 +137,7 @@ class NativeLoginView(LoginView):
         return context
 
 
-def logout(request: HttpRequest):
+def logout(request: HttpRequest) -> HttpResponseRedirect:
     """Log out the user and flag their session to not log back in quickly"""
 
     next_url = _get_next_url(request, "/")
@@ -150,7 +150,7 @@ def logout(request: HttpRequest):
     return HttpResponseRedirect(next_url)
 
 
-def reset_session(request: HttpRequest):
+def reset_session(request: HttpRequest) -> HttpResponseRedirect:
     """Clear the user's session"""
 
     next_url = _get_next_url(request, "/")
@@ -163,7 +163,7 @@ def _get_next_url(request: HttpRequest, default: str) -> str:
 
     next_url = request.GET.get(REDIRECT_FIELD_NAME)
 
-    if url_has_allowed_host_and_scheme(
+    if next_url and url_has_allowed_host_and_scheme(
         next_url,
         allowed_hosts={request.get_host()},
         require_https=request.is_secure(),

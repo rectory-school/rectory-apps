@@ -32,13 +32,14 @@ These are the PR checks, along with a Docker image build:
 ```sh
 uv run ruff format --check .
 uv run ruff check .
+uv run mypy
 uv run python manage.py makemigrations --dry-run --check
 uv run pytest
 ```
 
 A single test: `uv run pytest enrichment/test_signups.py::test_facilitator_skips_unavailable_signup`. `-k <expr>` also works.
 
-`mypy` is configured but is not part of CI and does not currently pass.
+`mypy` requires annotations everywhere but tests and migrations. A new test module has to be added to the list of them in `pyproject.toml`, or mypy asks for annotations in it too. Keep `django-stubs` on the same minor version as Django.
 
 Settings come from environment variables or a `.env` file (see `core/settings.py`). Locally, email is written to `scratch/emails/`, and login is native username and password when `GOOGLE_OAUTH_CLIENT_ID` is unset.
 

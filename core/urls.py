@@ -47,4 +47,4 @@ if settings.DEBUG:
     urlpatterns.append(path("__debug__/", include(debug_toolbar.urls)))
 
 # This is bad. Do not do this. See the comments in the file with the patch to know why this is done
-admin.site.has_permission = patched_has_permission
+admin.site.has_permission = patched_has_permission  # type: ignore[method-assign]

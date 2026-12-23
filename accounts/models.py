@@ -1,16 +1,20 @@
 """Models for accounts"""
 
+from typing import Any, ClassVar
+
 from django.contrib.auth.models import AbstractUser, BaseUserManager
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
 
-class UserManager(BaseUserManager):
+class UserManager(BaseUserManager["User"]):
     """Define a model manager for User model with no username field."""
 
     use_in_migrations = True
 
-    def _create_user(self, email, password, **extra_fields):
+    def _create_user(
+        self, email: str, password: str | None, **extra_fields: Any
+    ) -> User:
         """Create and save a User with the given email and password."""
 
         if not email:
@@ -22,14 +26,18 @@ class UserManager(BaseUserManager):
         user.save(using=self._db)
         return user
 
-    def create_user(self, email, password=None, **extra_fields):
+    def create_user(
+        self, email: str, password: str | None = None, **extra_fields: Any
+    ) -> User:
         """Create and save a regular User with the given email and password."""
 
         extra_fields.setdefault("is_staff", False)
         extra_fields.setdefault("is_superuser", False)
         return self._create_user(email, password, **extra_fields)
 
-    def create_superuser(self, email, password, **extra_fields):
+    def create_superuser(
+        self, email: str, password: str | None, **extra_fields: Any
+    ) -> User:
         """Create and save a SuperUser with the given email and password."""
 
         extra_fields.setdefault("is_staff", True)
@@ -46,7 +54,8 @@ class UserManager(BaseUserManager):
 class User(AbstractUser):
     """User model."""
 
-    username = None
+    # Django's documented way to remove a field, which the types don't allow for
+    username = None  # type: ignore[assignment]
     email = models.EmailField(_("email address"), unique=True)
     allow_google_hd_bypass = models.BooleanField(
         default=False,
@@ -55,16 +64,16 @@ class User(AbstractUser):
     )
 
     USERNAME_FIELD = "email"
-    REQUIRED_FIELDS: list[str] = []
+    REQUIRED_FIELDS: ClassVar[list[str]] = []
 
-    objects = UserManager()
+    objects: ClassVar[UserManager] = UserManager()  # type: ignore[assignment]
 
     class Meta:
         """User metadata"""
 
         permissions = (("admin_login", "Can log into admin site"),)
 
-    def __str__(self):
+    def __str__(self) -> str:
         if self.first_name and self.last_name:
             return f"{self.first_name} {self.last_name}"
 

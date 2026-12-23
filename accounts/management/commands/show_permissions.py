@@ -1,6 +1,7 @@
 """Permission dump"""
 
 from collections.abc import Iterable
+from typing import Any
 
 from django.contrib.auth.models import Permission
 from django.core.management.base import BaseCommand
@@ -9,7 +10,7 @@ from django.core.management.base import BaseCommand
 class Command(BaseCommand):
     help = "Dump permissions to command line"
 
-    def handle(self, *args, **opts):
+    def handle(self, *args: Any, **opts: Any) -> None:
         permissions: Iterable[Permission] = (
             Permission.objects.all()
             .select_related("content_type")

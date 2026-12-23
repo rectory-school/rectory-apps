@@ -1,6 +1,8 @@
 from django import template
-from django.contrib.auth.models import AbstractBaseUser, AnonymousUser
+from django.contrib.auth.models import AnonymousUser
+from django.template import Context
 
+from accounts.models import User
 from blackbaud.advising import get_advisees
 from blackbaud.models import Teacher
 
@@ -11,17 +13,17 @@ IS_TEACHER_CACHE_KEY = "_is_teacher"
 IS_ADVISOR_CACHE_KEY = "_is_advisor"
 
 
-def _get_cache(context: dict) -> dict:
+def _get_cache(context: Context) -> dict[str, bool]:
     if GLOBAL_CACHE_KEY not in context:
         context[GLOBAL_CACHE_KEY] = {}
 
     return context[GLOBAL_CACHE_KEY]
 
 
-def _get_user(context: dict) -> AbstractBaseUser | None:
+def _get_user(context: Context) -> User | None:
     request = context["request"]
 
-    user: AbstractBaseUser | AnonymousUser = request.user
+    user: User | AnonymousUser = request.user
 
     if user.is_anonymous:
         return None
@@ -30,13 +32,13 @@ def _get_user(context: dict) -> AbstractBaseUser | None:
 
 
 @register.simple_tag(takes_context=True)
-def is_teacher(context) -> bool:
+def is_teacher(context: Context) -> bool:
     cache = _get_cache(context)
 
     if IS_TEACHER_CACHE_KEY in cache:
         return cache[IS_TEACHER_CACHE_KEY]
 
-    def get():
+    def get() -> bool:
         user = _get_user(context)
         if not user:
             return False
@@ -53,13 +55,13 @@ def is_teacher(context) -> bool:
 
 
 @register.simple_tag(takes_context=True)
-def is_advisor(context) -> bool:
+def is_advisor(context: Context) -> bool:
     cache = _get_cache(context)
 
     if IS_ADVISOR_CACHE_KEY in cache:
         return cache[IS_ADVISOR_CACHE_KEY]
 
-    def get():
+    def get() -> bool:
         user = _get_user(context)
 
         if not user:

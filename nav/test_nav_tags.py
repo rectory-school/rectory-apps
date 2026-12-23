@@ -1,6 +1,7 @@
 """Tests for the nav template tags"""
 
 import pytest
+from django.template import Context
 from django.test import RequestFactory
 
 from accounts.models import User
@@ -24,11 +25,11 @@ def test_nav_item_escapes_values():
 @pytest.mark.parametrize("is_hijacked", [False, True])
 def test_auth_button_escapes_user_name(rf: RequestFactory, is_hijacked: bool):
     user = User(pk=1, email="user@example.org", first_name="<b>A</b>", last_name="B")
-    user.is_hijacked = is_hijacked
+    user.is_hijacked = is_hijacked  # type: ignore[attr-defined]
     request = rf.get("/")
     request.user = user
 
-    actual = auth_button({"request": request})
+    actual = auth_button(Context({"request": request}))
 
     assert "<b>" not in actual
     assert "&lt;b&gt;A&lt;/b&gt; B" in actual

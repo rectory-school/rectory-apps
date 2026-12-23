@@ -44,7 +44,7 @@ class GridTeacher(NamedTuple):
         return self.name
 
     @property
-    def name(self):
+    def name(self) -> str:
         return f"{self.first_name} {self.last_name}"
 
     @property
