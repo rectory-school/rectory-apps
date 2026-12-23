@@ -26,7 +26,7 @@ envs:
   value: rectory-apps
 - key: OTEL_RESOURCE_ATTRIBUTES
   scope: RUN_AND_BUILD_TIME
-  value: 'deployment.environment.name=production,service.version=${GITHUB_SHA}'
+  value: 'deployment.environment.name=production,service.version=${VERSION}'
 - key: SECRET_KEY
   scope: RUN_AND_BUILD_TIME
   type: SECRET

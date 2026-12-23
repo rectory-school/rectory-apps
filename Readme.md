@@ -45,7 +45,7 @@ Production sends traces, metrics and logs to [Dash0](https://www.dash0.com/) usi
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | The Dash0 ingress for our region. Telemetry is off when this is unset, as it is locally. |
 | `OTEL_EXPORTER_OTLP_HEADERS` | The Dash0 token, from the `DASH0_TOKEN` GitHub secret, and the dataset |
 | `OTEL_SERVICE_NAME` | `rectory-apps` |
-| `OTEL_RESOURCE_ATTRIBUTES` | The environment name, and the deployed commit |
+| `OTEL_RESOURCE_ATTRIBUTES` | The environment name, and the version, which is the release's tag |
 
 Set `OTEL_SDK_DISABLED=true` to turn telemetry off. `runserver` is not instrumented; to try it locally, set the endpoint and run gunicorn.
 
