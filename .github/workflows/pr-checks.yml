@@ -30,6 +30,9 @@ jobs:
       - name: Check types
         if: ${{ !cancelled() }}
         run: uv run mypy
+      - name: Check dependencies
+        if: ${{ !cancelled() }}
+        run: uv run deptry .
       - name: Check for hanging migrations
         if: ${{ !cancelled() }}
         run: uv run python manage.py makemigrations --dry-run --check
