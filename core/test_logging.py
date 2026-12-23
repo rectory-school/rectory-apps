@@ -3,11 +3,13 @@
 import json
 import logging
 import os
+import re
 import subprocess
 import sys
 import time
 
 import pytest
+import requests
 from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
 from django.contrib.sessions.backends.db import SessionStore
@@ -258,9 +260,15 @@ def test_gunicorn_logs_only_json(tmp_path):
 
         try:
             deadline = time.monotonic() + 30
-            while "Booting worker" not in output.read_text():
+            while not (
+                url := re.search(r"Listening at: ([^\s\"]+)", output.read_text())
+            ):
                 assert time.monotonic() < deadline, output.read_text()
                 time.sleep(0.1)
+
+            # Only a worker that has finished starting answers. Stopping one any
+            # sooner can lose the signal, and gunicorn then waits out its timeout.
+            requests.get(f"{url[1]}/aliveness_check", timeout=30)
         finally:
             server.terminate()
             server.wait(timeout=30)
