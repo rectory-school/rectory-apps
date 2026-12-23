@@ -36,6 +36,8 @@ Environment variables are set in `.do/app.yaml` and read in [`core/settings.py`]
 
 `LOG_FORMAT` (`json` or `console`) and `LOG_LEVEL` control logging, which [`core/logging.py`](core/logging.py) describes along with the conventions for log calls.
 
+[`gunicorn.conf.py`](gunicorn.conf.py) configures the web server. `GUNICORN_WORKERS` and `GUNICORN_THREADS` set the number of worker processes and the threads in each; both default to 1.
+
 ### Telemetry
 
 Production sends traces, metrics and logs to [Dash0](https://www.dash0.com/) using OpenTelemetry, from the web service and both scheduled jobs. Logs still go to stdout as well, with the `trace_id` and `span_id` of the request or job that wrote them. [`core/telemetry.py`](core/telemetry.py) does the setup.
