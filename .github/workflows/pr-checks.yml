@@ -85,8 +85,11 @@ jobs:
       !cancelled() && needs.checks.outputs.screenshots &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
+    concurrency:
+      group: screenshots-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
     permissions:
-      contents: write # to push to the screenshots branch
+      contents: write # to hold the images in a pre-release
       pull-requests: write # to post the comment
     steps:
       - uses: actions/checkout@v7
@@ -99,4 +102,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: .github/scripts/publish-screenshots.sh "$RUNNER_TEMP/screenshots"
+        run: .github/scripts/pr-screenshots.sh publish "$RUNNER_TEMP/screenshots"
