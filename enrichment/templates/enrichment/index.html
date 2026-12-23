@@ -47,7 +47,7 @@
             <p>You don't have any advisees. If you should, please contact the Technology Department.</p>
         {% endif %}
 
-        {% if is_advisor or perms.enrichment.assign_all_advisees %}
+        {% if is_advisor or perms.enrichment.assign_all_advisees or perms.enrichment.assign_other_advisees %}
             <h2>Assign students</h2>
             <ul class="cards">
                 {% if is_advisor %}
@@ -65,23 +65,19 @@
                         <a href="{% week_url 'enrichment:assign-all' %}">All advisees</a>
                     </li>
                     <li class="card">
-                        <a href="{% url 'enrichment:assign-bulk' %}">Bulk assign</a>
-                    </li>
-                {% endif %}
-            </ul>
-        {% endif %}
-
-        {% if perms.enrichment.assign_all_advisees or perms.enrichment.assign_other_advisees %}
-            <h2>Find someone</h2>
-            <ul class="cards">
-                {% if perms.enrichment.assign_all_advisees %}
-                    <li class="card">
                         <a href="{% week_url 'enrichment:advisee-list' %}">By student</a>
                     </li>
                 {% endif %}
-                <li class="card">
-                    <a href="{% week_url 'enrichment:advisor-list' %}">By advisor</a>
-                </li>
+                {% if perms.enrichment.assign_all_advisees or perms.enrichment.assign_other_advisees %}
+                    <li class="card">
+                        <a href="{% week_url 'enrichment:advisor-list' %}">By advisor</a>
+                    </li>
+                {% endif %}
+                {% if perms.enrichment.assign_all_advisees %}
+                    <li class="card">
+                        <a href="{% url 'enrichment:assign-bulk' %}">Bulk assign</a>
+                    </li>
+                {% endif %}
             </ul>
         {% endif %}
 
