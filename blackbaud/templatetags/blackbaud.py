@@ -47,7 +47,7 @@ def is_advisor(context: Context) -> bool:
         if not email:
             return False
 
-        teachers = Teacher.objects.filter(email=email, active=True)
+        teachers = Teacher.objects.filter(email__iexact=email, active=True)
         advisees = get_advisees(teachers)
 
         if advisees:

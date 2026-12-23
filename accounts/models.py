@@ -56,7 +56,9 @@ class User(AbstractUser):
 
     # Django's documented way to remove a field, which the types don't allow for
     username = None  # type: ignore[assignment]
-    email = models.EmailField(_("email address"), unique=True)
+    # Ignores case, both for lookups and for uniqueness. The migration that added
+    # this creates the collation on Postgres, and SQLite has its own of the same name.
+    email = models.EmailField(_("email address"), unique=True, db_collation="nocase")
     allow_google_hd_bypass = models.BooleanField(
         default=False,
         help_text="Allow Google login even if the user isn't in an allowed domain",

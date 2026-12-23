@@ -10,8 +10,11 @@ import django.contrib.auth.models
 import requests
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
 from django.db import transaction
 from django.utils import timezone
+from django.utils.dateparse import parse_date
 from loguru import logger
 
 from accounts.models import User
@@ -19,6 +22,11 @@ from blackbaud import models
 from core.tracing import traced
 
 UserModel = get_user_model()
+
+# Losing more than this share of the records in use of one type stops the sync
+MAX_DEACTIVATED_SHARE = 0.5
+# Unless it is this few, as the share means little for a handful of records
+MIN_DEACTIVATED = 10
 
 # A record from the API, or the attributes to set from one
 type Row = dict[str, Any]
@@ -31,6 +39,10 @@ class SyncNotEnabled(Exception):
 
 class SyncAlreadyRunning(Exception):
     """Another process is running the sync"""
+
+
+class SyncLostRecords(Exception):
+    """Blackbaud left out so many records that something is probably wrong"""
 
 
 class SyncNotConfigured(Exception):
@@ -214,16 +226,28 @@ def _sync(config: models.SyncConfig) -> None:
     logger.info("Blackbaud sync finished")
 
 
+def _has_valid_email(teacher: models.Teacher) -> bool:
+    try:
+        validate_email(teacher.email)
+    except ValidationError:
+        logger.bind(teacher_id=teacher.pk).warning("Teacher has no valid email")
+        return False
+
+    return True
+
+
 @traced
 def _reconcile_teacher_group(
     teachers: Iterable[models.Teacher],
     group: django.contrib.auth.models.Group,
 ) -> None:
-    """Make the group's members exactly the active teachers"""
+    """Make the group's members exactly the active teachers with a valid email"""
 
-    sis_teachers_by_email = {obj.email: obj for obj in teachers if obj.active}
+    teachers = [obj for obj in teachers if obj.active and _has_valid_email(obj)]
+
+    sis_teachers_by_email = {obj.email.lower(): obj for obj in teachers if obj.active}
     users_by_email: dict[str, User] = {
-        obj.email: obj
+        obj.email.lower(): obj
         for obj in UserModel.objects.filter(email__in=sis_teachers_by_email.keys())
     }
 
@@ -232,7 +256,7 @@ def _reconcile_teacher_group(
 
     for email in to_add:
         users_by_email[email] = UserModel.objects.create(
-            email=email,
+            email=sis_teachers_by_email[email].email,
         )
 
     desired_group_users = {
@@ -253,6 +277,61 @@ def _auto_sync[Model: models.SISModel](
     sis_data = api.get(endpoint)
 
     return _inner_sync(model, sis_data, transform)
+
+
+def _get_ids_in_use(model: type[models.SISModel]) -> set[str]:
+    """The SIS IDs of the active records that it would matter to lose
+
+    Blackbaud replaces every course, class and enrollment for each school year, and
+    many students leave, so those only count until their enrollments end.
+    """
+
+    # Any, as only some of the models have the fields used below
+    records: Any = model._default_manager.filter(active=True)
+    current = models.StudentEnrollment.objects.filter(
+        active=True, end_date__gte=timezone.localdate()
+    )
+
+    if model is models.Course:
+        records = records.filter(pk__in=current.values("section__course"))
+    elif model is models.Class:
+        records = records.filter(pk__in=current.values("section"))
+    elif model is models.Student:
+        records = records.filter(pk__in=current.values("student"))
+    elif model in (models.StudentEnrollment, models.TeacherEnrollment):
+        records = records.filter(end_date__gte=timezone.localdate())
+
+    return set(records.values_list("sis_id", flat=True))
+
+
+def _check_deactivations(
+    model: type[models.SISModel], sis_data: dict[str, Row]
+) -> None:
+    """Stop before a bad response from Blackbaud makes most records inactive
+
+    Enrollments are synced last, so the saved ones still show what was in use.
+    """
+
+    if settings.BLACKBAUD_ALLOW_MASS_DEACTIVATION:
+        return
+
+    in_use = _get_ids_in_use(model)
+    still_active = {
+        sis_id for sis_id, row in sis_data.items() if row.get("status") == "active"
+    }
+    lost = len(in_use - still_active)
+
+    if not lost:
+        return
+
+    if not sis_data or (
+        lost > MIN_DEACTIVATED and lost > len(in_use) * MAX_DEACTIVATED_SHARE
+    ):
+        raise SyncLostRecords(
+            f"This would deactivate {lost} of the {len(in_use)} "
+            f"{model._meta.verbose_name_plural} in use. If that is right, run the "
+            "sync once with BLACKBAUD_ALLOW_MASS_DEACTIVATION=true"
+        )
 
 
 @traced
@@ -290,6 +369,7 @@ def _inner_sync[Model: models.SISModel](
         .prefetch_related(*many_to_many_fields)
     )
     objs_by_id = {obj.sis_id: obj for obj in objs}
+    _check_deactivations(model, sis_data)
 
     to_add = sis_data.keys() - objs_by_id.keys()
     to_remove = objs_by_id.keys() - sis_data.keys()
@@ -464,8 +544,9 @@ def _get_transform_student_enrollments(
             "student": students[row["user"]["sourcedId"]],
             "section": classes[row["class"]["sourcedId"]],
             "school": schools[row["school"]["sourcedId"]],
-            "begin_date": row["beginDate"],
-            "end_date": row["endDate"],
+            # Parsed, so that an unchanged date compares equal to the saved one
+            "begin_date": parse_date(row["beginDate"]),
+            "end_date": parse_date(row["endDate"]),
         }
 
     return inner
@@ -481,8 +562,9 @@ def _get_transform_teacher_enrollments(
             "teacher": teachers[row["user"]["sourcedId"]],
             "section": classes[row["class"]["sourcedId"]],
             "school": schools[row["school"]["sourcedId"]],
-            "begin_date": row["beginDate"],
-            "end_date": row["endDate"],
+            # Parsed, so that an unchanged date compares equal to the saved one
+            "begin_date": parse_date(row["beginDate"]),
+            "end_date": parse_date(row["endDate"]),
         }
 
     return inner

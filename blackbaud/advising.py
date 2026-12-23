@@ -75,11 +75,21 @@ def get_advisees(
     school_students = Student.objects.filter(schools__in=get_advisory_schools())
     advisory_sections = advisory_sections.filter(students__in=school_students)
 
+    # Only sections they are in now. Someone who has left a section must not get
+    # the people who are still in it.
     if limit_teachers is not None:
-        advisory_sections = advisory_sections.filter(teachers__in=limit_teachers)
+        advisory_sections = advisory_sections.filter(
+            teacher_enrollments__in=TeacherEnrollment.objects.filter(
+                **current, teacher__in=limit_teachers
+            )
+        )
 
     if limit_students is not None:
-        advisory_sections = advisory_sections.filter(students__in=limit_students)
+        advisory_sections = advisory_sections.filter(
+            student_enrollments__in=StudentEnrollment.objects.filter(
+                **current, student__in=limit_students
+            )
+        )
 
     pairs: set[AdviseePair] = set()
 

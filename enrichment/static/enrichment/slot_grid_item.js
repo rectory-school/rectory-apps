@@ -37,6 +37,65 @@ const icon = (name) => {
     return svg;
 }
 
+// A failed save's message, with a link that loads the page again. Logged out users
+// are sent through the login page on the way.
+const saveError = (text, linkText) => {
+    const link = document.createElement("a");
+    link.href = window.location.pathname + window.location.search;
+    link.innerText = linkText;
+    // Otherwise the click would also open the picker
+    link.addEventListener("click", (evt) => evt.stopPropagation());
+
+    const error = document.createElement("span");
+    error.className = "save-error";
+    error.setAttribute("role", "alert");
+    error.append(`${text} `, link);
+
+    return error;
+}
+
+// Returns null if the assignment was saved, or the message to show if not
+const saveAssignment = async (url, csrfValue, postData) => {
+    // The save may have reached the server even if its response didn't reach us
+    const unknown = () => saveError("Something went wrong, so this may not have been saved.", "Reload to check");
+
+    try {
+        const resp = await fetch(url, {
+            method: 'POST',
+            mode: 'cors',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfValue,
+            },
+            body: JSON.stringify(postData),
+        });
+
+        if (resp.status === 401) {
+            return saveError("You've been logged out, so this wasn't saved.", "Log in");
+        }
+
+        // This page's CSRF token stops working after logging in again elsewhere
+        if (resp.status === 403) {
+            return saveError("This page is out of date, so this wasn't saved.", "Reload");
+        }
+
+        if (!resp.ok) {
+            return unknown();
+        }
+
+        const respData = await resp.json();
+        if (!respData.success) {
+            console.log(respData);
+            return saveError(`This wasn't saved (${respData.code}).`, "Reload");
+        }
+
+        return null;
+    } catch (exc) {
+        console.error(exc);
+        return unknown();
+    }
+}
+
 // Each group is {label, options}; an entry without a label is a lone option
 const buildSelect = (groups) => {
     const select = document.createElement("select");
@@ -183,21 +242,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 elem.append(spinner);
 
-                const resp = await fetch(assignURL, {
-                    method: 'POST',
-                    mode: 'cors',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRFToken': csrfValue,
-                    },
-                    body: JSON.stringify(postData),
-                });
-
-                const respData = await resp.json()
-                if (!respData.success) {
-                    alert(`Something went wrong during save: ${respData.code}`);
-                    console.log(respData);
+                const error = await saveAssignment(assignURL, csrfValue, postData);
+                if (error) {
                     reset();
+                    elem.append(error);
                     return;
                 }
 

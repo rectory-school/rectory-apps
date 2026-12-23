@@ -1,9 +1,10 @@
-{% extends "enrichment/base.html" %}
+{% extends "base.html" %}
 
-{% load django_bootstrap_breadcrumbs blackbaud %}
+{% load blackbaud %}
 
 {% block breadcrumbs %}
-    {{ block.super }}
+    <li><a href="{% url 'home' %}">Home</a></li>
+    <li aria-current="page">Enrichment</li>
 {% endblock %}
 
 

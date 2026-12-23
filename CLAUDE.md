@@ -37,6 +37,8 @@ uv run python manage.py makemigrations --dry-run --check
 uv run pytest
 ```
 
+CI runs the tests on Postgres, which production uses. Locally they use SQLite unless `DATABASE_URL` is set.
+
 A single test: `uv run pytest enrichment/test_signups.py::test_facilitator_skips_unavailable_signup`. `-k <expr>` also works.
 
 `mypy` requires annotations everywhere but tests and migrations. A new test module has to be added to the list of them in `pyproject.toml`, or mypy asks for annotations in it too. Keep `django-stubs` on the same minor version as Django.
