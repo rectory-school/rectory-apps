@@ -47,10 +47,7 @@ jobs:
       - name: Check for hanging migrations
         if: ${{ !cancelled() }}
         run: uv run python manage.py makemigrations --dry-run --check
-      - name: Run tests on SQLite
-        if: ${{ !cancelled() }}
-        run: uv run pytest
-      - name: Run tests on Postgres
+      - name: Run tests
         if: ${{ !cancelled() }}
         run: uv run pytest
         env:
