@@ -13,10 +13,9 @@ from django.utils import timezone
 
 import blackbaud.models
 from accounts.models import User
-from enrichment import emails, jobs
+from enrichment import emails
 from enrichment.models import EmailConfig, LocationOverride, Option, Signup, Slot
 from enrichment.slots import GridGenerator
-from stored_mail.models import OutgoingMessage
 
 pytestmark = pytest.mark.django_db
 
@@ -170,28 +169,6 @@ def test_assign_rejects_option_exclusive_to_another_slot(data, client, superuser
     }
     assert not Signup.objects.exists()
     assert assign(data.first_slot) == {"success": True}
-
-
-def test_failed_email_job_leaves_no_messages(data, monkeypatch):
-    EmailConfig.objects.update(created_at=timezone.now() - timedelta(days=3))
-
-    def fail_after_first(cfg, slots):
-        yield emails.OutgoingEmail(
-            cfg=cfg,
-            template_name="advisee_signups",
-            context={"student": data.student, "slots": []},
-            subject="Partial",
-        )
-        # Make sure the first message really was created before the failure
-        assert OutgoingMessage.objects.count() == 1
-        raise KeyError("failure on a later message")
-
-    monkeypatch.setattr(emails, "facilitator_signups", fail_after_first)
-    jobs.tick_emails(SimpleNamespace(is_stopping=False))
-
-    assert not OutgoingMessage.objects.exists()
-    data.cfg.refresh_from_db()
-    assert data.cfg.last_sent is None
 
 
 @pytest.fixture()

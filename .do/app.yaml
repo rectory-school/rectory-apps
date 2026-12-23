@@ -106,6 +106,19 @@ jobs:
     registry: rectory-school
     repository: rectory-apps
     digest: ${IMAGE_DIGEST}
+- instance_count: 1
+  instance_size_slug: apps-s-1vcpu-0.5gb
+  kind: SCHEDULED
+  schedule:
+    cron: '5 * * * *'
+    time_zone: America/New_York
+  name: tick
+  run_command: python manage.py tick
+  image:
+    registry_type: GHCR
+    registry: rectory-school
+    repository: rectory-apps
+    digest: ${IMAGE_DIGEST}
 name: rectory-apps
 region: nyc
 services:
@@ -140,21 +153,6 @@ services:
   instance_count: 1
   instance_size_slug: apps-s-1vcpu-0.5gb
   name: web
-  image:
-    registry_type: GHCR
-    registry: rectory-school
-    repository: rectory-apps
-    digest: ${IMAGE_DIGEST}
-workers:
-- alerts:
-  - operator: GREATER_THAN
-    rule: RESTART_COUNT
-    value: 5
-    window: ONE_HOUR
-  instance_count: 1
-  instance_size_slug: apps-s-1vcpu-0.5gb
-  name: background-job-runner
-  run_command: 'python manage.py run_jobs --stop-after 28800 --stop-variance 3600 --stop-timeout 60 '
   image:
     registry_type: GHCR
     registry: rectory-school

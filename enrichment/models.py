@@ -1,5 +1,5 @@
-from collections.abc import Iterator, Sequence
-from datetime import datetime, timedelta
+from collections.abc import Sequence
+from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from django.db import models
@@ -44,6 +44,11 @@ TIMEZONE_CHOICES = tuple(
         "Pacific/Honolulu",
         "UTC",
     )
+)
+
+# The tick that sends the reports runs once an hour
+SEND_TIME_CHOICES = tuple(
+    (time(hour), time(hour).strftime("%I:00 %p").lstrip("0")) for hour in range(24)
 )
 
 RELATED_ADDRESS_CHOICES = (
@@ -241,7 +246,7 @@ class EmailConfig(models.Model):
         default=timezone.get_current_timezone_name,
     )
 
-    time = models.TimeField()
+    time = models.TimeField(choices=SEND_TIME_CHOICES)
     monday = models.BooleanField()
     tuesday = models.BooleanField()
     wednesday = models.BooleanField()
@@ -289,48 +294,30 @@ class EmailConfig(models.Model):
 
         return {i for i in range(7) if self.weekday_flags[i]}
 
-    @property
-    def upcoming_send_times(self) -> Iterator[datetime]:
-        if self.weekday_flags == (False, False, False, False, False, False, False):
-            return
+    def next_send(self, now: datetime) -> datetime | None:
+        """When this should next be sent, which is in the past if it is due.
+
+        A report goes out at most once a day. One that was missed is still due
+        for the rest of that day, and is skipped after that.
+        """
+
+        if not self.enabled or not self.weekday_ints:
+            return None
 
         tzinfo = ZoneInfo(self.timezone)
+        day = now.astimezone(tzinfo).date()
 
-        effective_last_sent: datetime = self.created_at
-        if self.last_sent:
-            effective_last_sent = self.last_sent
+        if self.last_sent and self.last_sent.astimezone(tzinfo).date() >= day:
+            day += timedelta(days=1)
 
-        if not effective_last_sent:
-            return
+        while day.weekday() not in self.weekday_ints:
+            day += timedelta(days=1)
 
-        dt = datetime(
-            effective_last_sent.year,
-            effective_last_sent.month,
-            effective_last_sent.day,
-            self.time.hour,
-            self.time.minute,
-            self.time.second,
-            tzinfo=tzinfo,
-        )
-
-        while True:
-            dt += timedelta(days=1)
-
-            if dt < effective_last_sent:
-                continue
-
-            if dt.weekday() in self.weekday_ints:
-                yield dt
+        return datetime.combine(day, self.time, tzinfo=tzinfo)
 
     @property
     def next_run(self) -> datetime | None:
-        if not self.enabled:
-            return None
-
-        try:
-            return next(self.upcoming_send_times)
-        except StopIteration:
-            return None
+        return self.next_send(timezone.now())
 
 
 class RelatedAddress(models.Model):

@@ -23,7 +23,8 @@ yarn install --frozen-lockfile   # needed for collectstatic, and so for tests us
 uv run python manage.py migrate  # SQLite (db.sqlite3) unless DATABASE_URL is set
 uv run python manage.py createsuperuser
 DEBUG=true uv run python manage.py runserver
-uv run python manage.py run_jobs # background jobs: enrichment emails, mail sending
+uv run python manage.py tick    # the hourly email job: due report emails, mail sending
+uv run python manage.py sis_sync # hourly in production; needs the BLACKBAUD_* settings
 ```
 
 These are the PR checks, along with a Docker image build:
@@ -41,7 +42,7 @@ A single test: `uv run pytest enrichment/test_signups.py::test_facilitator_skips
 
 Settings come from environment variables or a `.env` file (see `core/settings.py`). Locally, email is written to `scratch/emails/`, and login is native username and password when `GOOGLE_OAUTH_CLIENT_ID` is unset.
 
-Other management commands: `sis_sync` (needs the `BLACKBAUD_*` settings), `make_sample_emails` (renders every enrichment email, then rolls back its sample data), `show_permissions`.
+Other management commands: `make_sample_emails` (renders every enrichment email, then rolls back its sample data), `show_permissions`.
 
 ## Architecture
 
@@ -67,7 +68,7 @@ A `Signup` can become invalid after the fact, when its option is later made unav
 
 ### Jobs and email
 
-DigitalOcean runs `sis_sync` hourly as a scheduled job. Each app's `jobs.py` registers periodic jobs with `django-quick-jobs` (`@register_job`, run by `run_jobs`). Enrichment's job turns a due `EmailConfig` into `OutgoingMessage` rows, and `stored_mail` sends them one at a time, retrying after an hour and giving up after `discard_after`. Feature code should queue mail this way rather than send it directly (login links are the exception).
+There is no background worker. DigitalOcean runs two scheduled jobs, which leaves the database idle in between: `sis_sync` on the hour, and `tick` (`core/management/commands/tick.py`) at five past. `tick` turns each due `EmailConfig` into `OutgoingMessage` rows (at most once a day, at a whole hour), and sends the queue, retrying failures on later ticks until `discard_after`. Feature code should queue mail this way rather than send it directly (login links are the exception).
 
 ### Permissions and admin
 
