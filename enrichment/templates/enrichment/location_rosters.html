@@ -6,7 +6,7 @@
 
 {% block content %}
     <h1>Location rosters</h1>
-    <p><a href="{% home_url %}">Week of {{ week_of }}</a></p>
+    <p>Week of {{ week_of }} <a class="change-week" href="{% home_url %}">Change week</a></p>
     <p>
         <a class="btn btn-secondary"
            href="{% week_url 'enrichment:location-rosters-export' %}">Export to Excel</a>

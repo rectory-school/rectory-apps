@@ -32,7 +32,7 @@
 
 
     <h1 id="by-student">Student destinations</h1>
-    <p><a href="{% home_url %}">Week of {{ week_of }}</a></p>
+    <p>Week of {{ week_of }} <a class="change-week" href="{% home_url %}">Change week</a></p>
 
     {% for slot, grid_rows in by_student %}
         <h2 id="by-student-{{ slot.id }}">{{ slot.date }}</h2>

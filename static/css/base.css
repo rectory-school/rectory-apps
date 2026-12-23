@@ -107,6 +107,12 @@ main {
     border-top: 0;
 }
 
+.change-week {
+    margin-left: 0.75rem;
+    font-size: 1rem;
+    font-weight: normal;
+}
+
 /* Home page menu */
 
 .menu {
