@@ -267,8 +267,8 @@ def _auto_sync[Model: models.SISModel](
 def _get_ids_in_use(model: type[models.SISModel]) -> set[str]:
     """The SIS IDs of the active records that it would matter to lose
 
-    Blackbaud replaces every course, class and enrollment for each school year, so
-    those only count until their enrollments end.
+    Blackbaud replaces every course, class and enrollment for each school year, and
+    many students leave, so those only count until their enrollments end.
     """
 
     # Any, as only some of the models have the fields used below
@@ -281,6 +281,8 @@ def _get_ids_in_use(model: type[models.SISModel]) -> set[str]:
         records = records.filter(pk__in=current.values("section__course"))
     elif model is models.Class:
         records = records.filter(pk__in=current.values("section"))
+    elif model is models.Student:
+        records = records.filter(pk__in=current.values("student"))
     elif model in (models.StudentEnrollment, models.TeacherEnrollment):
         records = records.filter(end_date__gte=timezone.localdate())
 

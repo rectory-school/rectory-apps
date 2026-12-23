@@ -170,20 +170,22 @@ def test_losing_most_records_stops_the_sync(
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("model", [Course, Class, StudentEnrollment, TeacherEnrollment])
+@pytest.mark.parametrize(
+    "model", [Course, Class, Student, StudentEnrollment, TeacherEnrollment]
+)
 @pytest.mark.parametrize("next_year_has_started", [False, True])
 @pytest.mark.parametrize("ended_days_ago,stopped", [(1, False), (0, True)])
 def test_a_finished_school_year_can_be_replaced(
     model, next_year_has_started: bool, ended_days_ago: int, stopped: bool
 ):
-    """Blackbaud drops all of these at once when it moves to the next year"""
+    """Blackbaud can drop all of these when it moves to the next year"""
 
     end = timezone.localdate() - timedelta(days=ended_days_ago)
     common = {"active": True, "begin_date": end - timedelta(days=280), "end_date": end}
     school = School.objects.create(sis_id="school", name="School", active=True)
-    student = Student.objects.create(sis_id="student", active=True)
     teacher = Teacher.objects.create(sis_id="teacher", active=True)
     for i in range(20):
+        student = Student.objects.create(sis_id=str(i), active=True)
         course = Course.objects.create(sis_id=str(i), title="Math", active=True)
         section = Class.objects.create(
             sis_id=str(i), title="Math", course=course, school=school, active=True
