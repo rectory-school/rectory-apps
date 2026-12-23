@@ -86,4 +86,6 @@ Most management happens in the Django admin. `core/urls.py` monkeypatches `admin
 
 Every push to `main` deploys to DigitalOcean. Migrations run *before* the new code is live (`safemigrate`), so they must work with the old code unless marked `safe = Safe.after_deploy()` (for example, when dropping a column).
 
+Each app's `migrations/max_migration.txt` names its latest migration (`django-linear-migrations`), so two branches that add a migration to the same app conflict in git. `makemigrations` keeps the file up to date. To resolve a conflict, run `uv run python manage.py rebase_migration <app_label>`.
+
 Production environment variables live in `.do/app.yaml`, which overwrites control panel changes on each deploy. See `Readme.md` for how to add a secret.
