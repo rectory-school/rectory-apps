@@ -60,6 +60,7 @@ module = [
     "blackbaud.test_sis_sync_command",
     "blackbaud.test_students",
     "blackbaud.test_sync",
+    "blackbaud.test_sync_enrollments",
     "conftest",
     "core.test_admin_actions",
     "core.test_gunicorn_conf",

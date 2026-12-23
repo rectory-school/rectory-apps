@@ -10,9 +10,12 @@ import django.contrib.auth.models
 import requests
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
 from django.db import transaction
 from django.db.models.functions import Upper
 from django.utils import timezone
+from django.utils.dateparse import parse_date
 from loguru import logger
 
 from accounts.models import User
@@ -215,12 +218,24 @@ def _sync(config: models.SyncConfig) -> None:
     logger.info("Blackbaud sync finished")
 
 
+def _has_valid_email(teacher: models.Teacher) -> bool:
+    try:
+        validate_email(teacher.email)
+    except ValidationError:
+        logger.bind(teacher_id=teacher.pk).warning("Teacher has no valid email")
+        return False
+
+    return True
+
+
 @traced
 def _reconcile_teacher_group(
     teachers: Iterable[models.Teacher],
     group: django.contrib.auth.models.Group,
 ) -> None:
-    """Make the group's members exactly the active teachers"""
+    """Make the group's members exactly the active teachers with a valid email"""
+
+    teachers = [obj for obj in teachers if obj.active and _has_valid_email(obj)]
 
     sis_teachers_by_email = {obj.email.upper(): obj for obj in teachers if obj.active}
     users_by_email: dict[str, User] = {
@@ -467,8 +482,9 @@ def _get_transform_student_enrollments(
             "student": students[row["user"]["sourcedId"]],
             "section": classes[row["class"]["sourcedId"]],
             "school": schools[row["school"]["sourcedId"]],
-            "begin_date": row["beginDate"],
-            "end_date": row["endDate"],
+            # Parsed, so that an unchanged date compares equal to the saved one
+            "begin_date": parse_date(row["beginDate"]),
+            "end_date": parse_date(row["endDate"]),
         }
 
     return inner
@@ -484,8 +500,9 @@ def _get_transform_teacher_enrollments(
             "teacher": teachers[row["user"]["sourcedId"]],
             "section": classes[row["class"]["sourcedId"]],
             "school": schools[row["school"]["sourcedId"]],
-            "begin_date": row["beginDate"],
-            "end_date": row["endDate"],
+            # Parsed, so that an unchanged date compares equal to the saved one
+            "begin_date": parse_date(row["beginDate"]),
+            "end_date": parse_date(row["endDate"]),
         }
 
     return inner
