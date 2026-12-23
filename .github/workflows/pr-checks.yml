@@ -47,11 +47,28 @@ jobs:
       - name: Check for hanging migrations
         if: ${{ !cancelled() }}
         run: uv run python manage.py makemigrations --dry-run --check
+      - name: Install the browser for the end-to-end tests
+        if: ${{ !cancelled() }}
+        run: uv run playwright install --with-deps --only-shell chromium
       - name: Run tests
         if: ${{ !cancelled() }}
         run: uv run pytest
         env:
           DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+      - name: Upload screenshots from the end-to-end tests
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-screenshots
+          path: scratch/e2e/screenshots/
+          if-no-files-found: ignore
+      - name: Upload traces of failed end-to-end tests
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-traces
+          path: scratch/e2e/**/trace.zip
+          if-no-files-found: ignore
       - name: Check that the image builds
         if: ${{ !cancelled() }}
         uses: ./.github/actions/build-image
