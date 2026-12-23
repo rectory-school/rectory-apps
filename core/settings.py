@@ -126,7 +126,6 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "django.contrib.humanize",
-    "adminsortable2",
     "django_safemigrate",
     "django_linear_migrations",
     "solo",
@@ -251,8 +250,6 @@ INTERNAL_IPS = [
 ]
 
 LOGIN_REDIRECT_URL = "/"
-
-RESULTS_CACHE_SIZE = 2500
 
 ALIVENESS_URL = "/aliveness_check"
 

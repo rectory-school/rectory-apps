@@ -2,7 +2,6 @@
 
 import email.message
 import email.utils
-from email.headerregistry import Address
 from typing import Any
 from uuid import uuid4
 
@@ -122,14 +121,6 @@ class RelatedAddress(models.Model):
             return self.address
 
         return email.utils.formataddr((self.name, self.address))
-
-    @property
-    def addr_obj(self) -> Address:
-        """The address object to send from"""
-
-        username, domain = self.address.split("@", 1)
-
-        return Address(self.name, username, domain)
 
     @property
     def encoded(self) -> str:

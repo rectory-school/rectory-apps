@@ -9,7 +9,6 @@ from blackbaud.models import Teacher
 register = template.Library()
 
 GLOBAL_CACHE_KEY = "_cache"
-IS_TEACHER_CACHE_KEY = "_is_teacher"
 IS_ADVISOR_CACHE_KEY = "_is_advisor"
 
 
@@ -29,29 +28,6 @@ def _get_user(context: Context) -> User | None:
         return None
 
     return user
-
-
-@register.simple_tag(takes_context=True)
-def is_teacher(context: Context) -> bool:
-    cache = _get_cache(context)
-
-    if IS_TEACHER_CACHE_KEY in cache:
-        return cache[IS_TEACHER_CACHE_KEY]
-
-    def get() -> bool:
-        user = _get_user(context)
-        if not user:
-            return False
-
-        email = user.email
-        if not email:
-            return False
-
-        return Teacher.objects.filter(email=email, active=True).exists()
-
-    val = get()
-    cache[IS_TEACHER_CACHE_KEY] = val
-    return val
 
 
 @register.simple_tag(takes_context=True)
