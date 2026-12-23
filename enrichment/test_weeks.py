@@ -110,6 +110,23 @@ def picker_link(week=None, past=False) -> str:
     return f'href="{week_path("home", week)}?menu{"&amp;past" if past else ""}"'
 
 
+def test_an_advisor_is_only_offered_their_own_advisees(client, advisor):
+    content = client.get("/?menu").content.decode()
+
+    assert week_path("enrichment:assign") in content
+    assert week_path("enrichment:advisor-list") not in content
+
+
+def test_assigning_for_others_includes_picking_an_advisor(client, advisor):
+    permission = Permission.objects.get(codename="assign_other_advisees")
+    advisor.user_permissions.add(permission)
+
+    content = client.get("/").content.decode()
+
+    assert week_path("enrichment:advisor-list") in content
+    assert week_path("enrichment:advisee-list") not in content
+
+
 def test_the_picker_only_looks_forward(client, advisor):
     for week in (LAST_WEEK, NEXT_WEEK):
         Slot.objects.create(date=week + timedelta(days=2))
