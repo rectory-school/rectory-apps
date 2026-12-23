@@ -140,3 +140,65 @@ def test_only_current_enrollments_make_advisees():
         for student, _ in current
         for _, teacher in current
     }
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("left_by", ["ended", "inactive"])
+def test_limits_ignore_people_who_left_the_section(left_by):
+    as_of = date(2022, 3, 1)
+    day = timedelta(days=1)
+    school = blackbaud.models.School.objects.create(
+        sis_id=uuid4().hex, active=True, name="Middle School"
+    )
+    course = blackbaud.models.Course.objects.create(
+        sis_id=uuid4().hex, active=True, title="Advisory"
+    )
+    section = blackbaud.models.Class.objects.create(
+        sis_id=uuid4().hex, active=True, course=course, school=school
+    )
+    blackbaud.models.AdvisoryCourse.objects.create(course=course)
+    blackbaud.models.AdvisorySchool.objects.create(school=school)
+
+    current = {"end_date": as_of + 30 * day, "active": True}
+    left = {
+        "ended": {"end_date": as_of - day, "active": True},
+        "inactive": {"end_date": as_of + 30 * day, "active": False},
+    }[left_by]
+
+    def add_student(enrollment):
+        student = blackbaud.models.Student.objects.create(
+            sis_id=uuid4().hex, active=True
+        )
+        student.schools.add(school)
+        blackbaud.models.StudentEnrollment.objects.create(
+            sis_id=uuid4().hex,
+            section=section,
+            school=school,
+            student=student,
+            begin_date=as_of - 30 * day,
+            **enrollment,
+        )
+        return student
+
+    def add_teacher(enrollment):
+        teacher = blackbaud.models.Teacher.objects.create(
+            sis_id=uuid4().hex, active=True
+        )
+        blackbaud.models.TeacherEnrollment.objects.create(
+            sis_id=uuid4().hex,
+            section=section,
+            school=school,
+            teacher=teacher,
+            begin_date=as_of - 30 * day,
+            **enrollment,
+        )
+        return teacher
+
+    student, old_student = add_student(current), add_student(left)
+    teacher, old_teacher = add_teacher(current), add_teacher(left)
+    pairs = {advising.AdviseePair(student=student, teacher=teacher)}
+
+    assert advising.get_advisees([teacher], as_of=as_of) == pairs
+    assert advising.get_advisees([old_teacher], as_of=as_of) == set()
+    assert advising.get_advisees(limit_students=[student], as_of=as_of) == pairs
+    assert advising.get_advisees(limit_students=[old_student], as_of=as_of) == set()

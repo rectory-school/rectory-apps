@@ -28,6 +28,8 @@ All of these run the same image:
 
 `sis-sync` runs on the hour. `tick` runs at five past: it queues the report emails that are due, and sends queued mail, so mail waits for the next run. A failed run of either raises a DigitalOcean alert.
 
+`sis-sync` fails, and changes nothing, if Blackbaud leaves out all of the records of some type that are in use, or more than half of them. Courses, classes and enrollments are replaced each school year, and many students leave, so they only count as in use until their enrollments end. If the records really have gone, run `BLACKBAUD_ALLOW_MASS_DEACTIVATION=true python manage.py sis_sync` once from the console.
+
 Migrations run before the deploy unless they are marked `Safe.after_deploy()`, so an unmarked migration must work with the old version of the code still running. Mark anything that would break it, such as dropping a column, with `Safe.after_deploy()` and it will run in the post-deploy job instead. See [django-safemigrate](https://github.com/aspiredu/django-safemigrate) for details.
 
 ### Configuration
