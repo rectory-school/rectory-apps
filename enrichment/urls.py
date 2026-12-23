@@ -9,7 +9,25 @@ app_name = "enrichment"
 urlpatterns = [
     # The menu moved to the home page
     path("", RedirectView.as_view(pattern_name="home", permanent=True)),
-    path("reports/weekly/", views.WeeklyReportView.as_view(), name="weekly-report"),
+    path(
+        "reports/students/",
+        views.StudentDestinationsView.as_view(),
+        name="student-destinations",
+    ),
+    path(
+        "reports/locations/",
+        views.LocationRostersView.as_view(),
+        name="location-rosters",
+    ),
+    # The one weekly report was split in two
+    path(
+        "reports/weekly/",
+        RedirectView.as_view(
+            pattern_name="enrichment:student-destinations",
+            permanent=True,
+            query_string=True,
+        ),
+    ),
     path("assign/", views.AssignView.as_view(), name="assign"),
     path("assign/all/", views.AssignAllView.as_view(), name="assign-all"),
     path("assign/bulk/", views.BulkAssignView.as_view(), name="assign-bulk"),

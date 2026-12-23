@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Enrichment Signups{% endblock %}
+{% block title %}Student destinations{% endblock %}
 
 {% block content %}
     {% if badly_assigned %}
@@ -29,7 +29,7 @@
 
 
 
-    <h1 id="by-student">By Student</h1>
+    <h1 id="by-student">Student destinations</h1>
 
     {% for slot, grid_rows in by_student %}
         <h2 id="by-student-{{ slot.id }}">{{ slot.date }}</h2>
@@ -60,44 +60,4 @@
             </tbody>
         </table>
     {% endfor %}
-
-    <h1>By Enrichment Location</h1>
-
-    {% for slot, options, unassigned in by_option %}
-        <h2 id="by-option-{{ slot.id }}">{{ slot.date }}</h2>
-        {% if slot.description %}
-            <p>{{ slot.description }}</p>
-        {% endif %}
-
-        <h3 title="{{ slot.date }}">Unassigned students</h3>
-        {% if unassigned %}
-            <ul>
-                {% for student in unassigned %}
-                    <li>{{ student.name }}</li>
-                {% endfor %}
-            </ul>
-        {% else %}
-            <p>All students are assigned</p>
-        {% endif %}
-
-        {% for entry in options %}
-            <h3 title="{{ slot.date }}" id="by-option-{{ slot.id }}-{{ entry.option.id }}">{{ entry.option.teacher.name }}</h3>
-            <p>{{ slot.date }}</p>
-            <p>{{ entry.location }}</p>
-            {% if entry.option.description %}
-                <p>{{ entry.option.description }}</p>
-            {% endif %}
-
-            {% if entry.students %}
-                <ul>
-                    {% for student in entry.students %}
-                        <li>{{ student.name }}</li>
-                    {% endfor %}
-                </ul>
-            {% else %}
-                <p>No students assigned</p>
-            {% endif %}
-        {% endfor %}
-    {% endfor %}
 {% endblock %}
-        

@@ -421,19 +421,26 @@ class AssignByStudentView(AssignAllView):
         return list(slots)
 
 
-class WeeklyReportView(PermissionRequiredMixin, BaseDateMixin, TemplateView):
-    permission_required = "enrichment.view_reports"
-    template_name = "enrichment/weekly_report.html"
+class ReportView(PermissionRequiredMixin, BaseDateMixin, TemplateView):
+    """A report on where the advisees are going over one week"""
 
-    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+    permission_required = "enrichment.view_reports"
+
+    def get_generator(self) -> GridGenerator:
         students = {pair.student for pair in get_advisees()}
         sorted_students = sorted(students, key=lambda obj: obj.sort_key)
         assert isinstance(self.request.user, accounts.models.User)
-        grid = GridGenerator(
-            self.request.user,
-            self.slots,
-            sorted_students,
-        )
+
+        return GridGenerator(self.request.user, self.slots, sorted_students)
+
+
+class StudentDestinationsView(ReportView):
+    """Where each student is going"""
+
+    template_name = "enrichment/student_destinations.html"
+
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        grid = self.get_generator()
 
         badly_assigned: defaultdict[GridSlot, list[GridSignup]] = defaultdict(list)
         for signup in sorted(
@@ -443,14 +450,26 @@ class WeeklyReportView(PermissionRequiredMixin, BaseDateMixin, TemplateView):
 
         return {
             "by_student": [(row.slot, row.students) for row in grid.pivoted_rows],
-            "by_option": [
-                (slot, grid.roster[slot], grid.unassigned_by_slot[slot])
-                for slot in grid.slots
-            ],
             "badly_assigned": [
                 (slot, badly_assigned[slot])
                 for slot in grid.slots
                 if slot in badly_assigned
+            ],
+        }
+
+
+class LocationRostersView(ReportView):
+    """Who is going to each location"""
+
+    template_name = "enrichment/location_rosters.html"
+
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        grid = self.get_generator()
+
+        return {
+            "by_option": [
+                (slot, grid.roster[slot], grid.unassigned_by_slot[slot])
+                for slot in grid.slots
             ],
         }
 

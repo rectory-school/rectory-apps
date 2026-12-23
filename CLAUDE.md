@@ -64,7 +64,7 @@ SIS records link to logins only by email. If `SyncConfig.teacher_group` is set, 
 
 ### Enrichment
 
-`enrichment/slots.py:GridGenerator` is the single place that works out which options are available for each student and slot, which are "preferred" (taught by one of the student's teachers), and whether a cell is editable (lockout time, admin lock, admin-only options). The assignment views, the save endpoint (`views.assign`), the weekly report and the emails all go through it, so change these rules there. It works on immutable `Grid*` NamedTuples rather than model instances. Passing `user=None` (as emails do) grants no permissions.
+`enrichment/slots.py:GridGenerator` is the single place that works out which options are available for each student and slot, which are "preferred" (taught by one of the student's teachers), and whether a cell is editable (lockout time, admin lock, admin-only options). The assignment views, the save endpoint (`views.assign`), the reports and the emails all go through it, so change these rules there. It works on immutable `Grid*` NamedTuples rather than model instances. Passing `user=None` (as emails do) grants no permissions.
 
 A `Signup` can become invalid after the fact, when its option is later made unavailable, so consumers check `GridSignup.assignment_is_valid`.
 
