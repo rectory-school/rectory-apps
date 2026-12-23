@@ -12,6 +12,7 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.utils import timezone
+from django.utils.dateparse import parse_date
 from loguru import logger
 
 from accounts.models import User
@@ -464,8 +465,9 @@ def _get_transform_student_enrollments(
             "student": students[row["user"]["sourcedId"]],
             "section": classes[row["class"]["sourcedId"]],
             "school": schools[row["school"]["sourcedId"]],
-            "begin_date": row["beginDate"],
-            "end_date": row["endDate"],
+            # Parsed, so that an unchanged date compares equal to the saved one
+            "begin_date": parse_date(row["beginDate"]),
+            "end_date": parse_date(row["endDate"]),
         }
 
     return inner
@@ -481,8 +483,9 @@ def _get_transform_teacher_enrollments(
             "teacher": teachers[row["user"]["sourcedId"]],
             "section": classes[row["class"]["sourcedId"]],
             "school": schools[row["school"]["sourcedId"]],
-            "begin_date": row["beginDate"],
-            "end_date": row["endDate"],
+            # Parsed, so that an unchanged date compares equal to the saved one
+            "begin_date": parse_date(row["beginDate"]),
+            "end_date": parse_date(row["endDate"]),
         }
 
     return inner
