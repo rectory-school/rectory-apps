@@ -19,7 +19,12 @@ from opentelemetry.sdk.trace import Span, SpanProcessor
 tracer = trace.get_tracer(__name__)
 
 # Entry points and wrappers, which are on the stack without being what made a call
-_SKIPPED_FILES = {"manage.py", "core/instrumentation.py", "core/management/base.py"}
+_SKIPPED_FILES = {
+    "manage.py",
+    "core/instrumentation.py",
+    "core/management/base.py",
+    "core/tracing.py",
+}
 
 
 def start_cpu_timer(request: HttpRequest) -> None:

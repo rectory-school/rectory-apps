@@ -16,6 +16,7 @@ from loguru import logger
 
 from accounts.models import User
 from blackbaud import models
+from core.tracing import traced
 
 UserModel = get_user_model()
 
@@ -107,6 +108,7 @@ class API:
         )
         return resp
 
+    @traced
     def get(self, endpoint: str) -> dict[str, Row]:
         headers = {
             "Authorization": f"Bearer {self._access_token}",
@@ -212,6 +214,7 @@ def _sync(config: models.SyncConfig) -> None:
     logger.info("Blackbaud sync finished")
 
 
+@traced
 def _reconcile_teacher_group(
     teachers: Iterable[models.Teacher],
     group: django.contrib.auth.models.Group,
@@ -252,6 +255,7 @@ def _auto_sync[Model: models.SISModel](
     return _inner_sync(model, sis_data, transform)
 
 
+@traced
 def _inner_sync[Model: models.SISModel](
     model: type[Model],
     sis_data: dict[str, Row],
@@ -365,6 +369,7 @@ def _inner_sync[Model: models.SISModel](
     return objs_by_id
 
 
+@traced
 def _sync_enrollments(
     api: API,
     schools: dict[str, models.School],

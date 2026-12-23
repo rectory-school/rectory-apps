@@ -16,6 +16,7 @@ from blackbaud.models import (
     Teacher,
     TeacherEnrollment,
 )
+from core.tracing import traced
 
 
 class AdviseePair(NamedTuple):
@@ -43,6 +44,7 @@ def get_advisory_schools() -> QuerySet[School]:
     return School.objects.filter(advisory_schools__isnull=False, active=True)
 
 
+@traced
 def get_advisees(
     limit_teachers: Iterable[Teacher] | None = None,
     limit_students: Iterable[Student] | None = None,

@@ -11,6 +11,7 @@ from loguru import logger
 
 from blackbaud.advising import get_advisees, get_advisees_by_advisors
 from blackbaud.models import Student, Teacher
+from core.tracing import traced
 from enrichment.models import (
     EmailConfig,
     Slot,
@@ -401,6 +402,7 @@ def get_outgoing_messages(cfg: EmailConfig, date: date) -> Iterable[OutgoingEmai
     yield from func(cfg, slots)
 
 
+@traced
 def execute_job(cfg: EmailConfig, date: date) -> None:
     outgoing = get_outgoing_messages(cfg, date)
 
@@ -411,6 +413,7 @@ def execute_job(cfg: EmailConfig, date: date) -> None:
     cfg.save()
 
 
+@traced
 def queue_due_reports(now: datetime) -> int:
     """Queue every report that is due, and return how many failed"""
 
