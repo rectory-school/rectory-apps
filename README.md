@@ -1,0 +1,1 @@
+Holds the screenshots of a pull request.
