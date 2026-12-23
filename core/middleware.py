@@ -5,21 +5,15 @@ from uuid import uuid4
 
 from django.urls import Resolver404, resolve
 from loguru import logger
+from opentelemetry import trace
 
-# Views with a secret in the URL path, which is left out of the access log.
-# Add the view name of any new one here.
-SECRET_PATH_VIEWS = {
-    # Anyone with the emailed code can log in
-    "accounts:login-email",
-}
+from core import telemetry
 
 
 def _view_name(request) -> str | None:
     if request.resolver_match:
         return request.resolver_match.view_name
 
-    # A link that has lost its trailing slash matches nothing, and gets redirected
-    # with its secret still in the path
     try:
         return resolve(f"{request.path_info}/").view_name
     except Resolver404:
@@ -45,6 +39,10 @@ class LogContextMiddleware:
         if history := request.session.get("hijack_history"):
             context["real_user_id"] = history[0]
 
+        span = trace.get_current_span()
+        for key, value in context.items():
+            span.set_attribute("user.id" if key == "user_id" else f"app.{key}", value)
+
         with logger.contextualize(**context):
             start = time.monotonic()
             response = self.get_response(request)
@@ -54,7 +52,11 @@ class LogContextMiddleware:
 
             logger.bind(
                 method=request.method,
-                path="[redacted]" if view in SECRET_PATH_VIEWS else request.path,
+                path=(
+                    telemetry.REDACTED
+                    if telemetry.has_secret_path(request)
+                    else request.path
+                ),
                 view=view,
                 status=response.status_code,
                 duration_ms=round(duration * 1000, 1),

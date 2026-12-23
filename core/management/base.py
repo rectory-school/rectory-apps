@@ -2,6 +2,11 @@
 
 from django.core.management.base import BaseCommand
 from loguru import logger
+from opentelemetry import trace
+
+from core import telemetry
+
+tracer = trace.get_tracer(__name__)
 
 
 class JobCommand(BaseCommand):
@@ -9,14 +14,20 @@ class JobCommand(BaseCommand):
 
     def execute(self, *args, **options):
         job = type(self).__module__.rsplit(".", 1)[-1]
+        telemetry.setup()
 
         with logger.contextualize(job=job):
-            try:
-                return super().execute(*args, **options)
-            except Exception:
-                # Under call_command, the caller handles the exception
-                if not self._called_from_command_line:
-                    raise
+            with tracer.start_as_current_span(f"job.{job}") as span:
+                try:
+                    return super().execute(*args, **options)
+                except Exception as e:
+                    # Under call_command, the caller handles the exception, and
+                    # the span records it on the way past
+                    if not self._called_from_command_line:
+                        raise
 
-                logger.exception("Job failed")
-                raise SystemExit(1) from None
+                    # SystemExit goes past the span unnoticed, so record it here
+                    span.record_exception(e)
+                    span.set_status(trace.StatusCode.ERROR, type(e).__name__)
+                    logger.exception("Job failed")
+                    raise SystemExit(1) from None

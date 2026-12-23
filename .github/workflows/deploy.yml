@@ -28,6 +28,7 @@ jobs:
       MAILGUN_API_KEY: ${{ secrets.MAILGUN_API_KEY }}
       BLACKBAUD_OAUTH_SECRET: ${{ secrets.BLACKBAUD_OAUTH_SECRET }}
       BLACKBAUD_OAUTH_KEY: ${{ secrets.BLACKBAUD_OAUTH_KEY }}
+      DASH0_TOKEN: ${{ secrets.DASH0_TOKEN }}
     steps:
       - uses: actions/checkout@v7
       - id: image
@@ -39,6 +40,7 @@ jobs:
       - name: Check that every value in the app spec is set
         env:
           IMAGE_DIGEST: ${{ steps.image.outputs.digest }}
+          VERSION: ${{ steps.image.outputs.tag }}
         run: |
           missing=0
           for name in $(grep -oE '\$\{[A-Za-z_][A-Za-z0-9_]*\}' .do/app.yaml | tr -d '${}' | sort -u); do
@@ -51,6 +53,7 @@ jobs:
       - uses: digitalocean/app_action/deploy@v2
         env:
           IMAGE_DIGEST: ${{ steps.image.outputs.digest }}
+          VERSION: ${{ steps.image.outputs.tag }}
         with:
           token: ${{ secrets.DIGITALOCEAN_ACCESS_TOKEN }}
           app_spec_location: .do/app.yaml

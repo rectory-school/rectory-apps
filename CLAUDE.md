@@ -72,7 +72,9 @@ There is no background worker. DigitalOcean runs two scheduled jobs, which leave
 
 ### Logging
 
-The access log (`core/middleware.py`) records the full URL path of each request. If you add a URL with a secret in its path, add its view name to `SECRET_PATH_VIEWS` there.
+The access log (`core/middleware.py`) records the full URL path of each request. If you add a URL with a secret in its path, add its view name to `SECRET_PATH_VIEWS` in `core/telemetry.py`.
+
+In production, logs, traces and metrics also go to Dash0 (`core/telemetry.py`). Don't put names or email addresses in log fields or span attributes; add any field that holds them to `PERSONAL_LOG_FIELDS`.
 
 ### Permissions and admin
 

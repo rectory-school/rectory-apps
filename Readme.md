@@ -36,6 +36,21 @@ Environment variables are set in `.do/app.yaml` and read in [`core/settings.py`]
 
 `LOG_FORMAT` (`json` or `console`) and `LOG_LEVEL` control logging, which [`core/logging.py`](core/logging.py) describes along with the conventions for log calls.
 
+### Telemetry
+
+Production sends traces, metrics and logs to [Dash0](https://www.dash0.com/) using OpenTelemetry, from the web service and both scheduled jobs. Logs still go to stdout as well, with the `trace_id` and `span_id` of the request or job that wrote them. [`core/telemetry.py`](core/telemetry.py) does the setup.
+
+| Variable | Value in production |
+| --- | --- |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | The Dash0 ingress for our region. Telemetry is off when this is unset, as it is locally. |
+| `OTEL_EXPORTER_OTLP_HEADERS` | The Dash0 token, from the `DASH0_TOKEN` GitHub secret, and the dataset |
+| `OTEL_SERVICE_NAME` | `rectory-apps` |
+| `OTEL_RESOURCE_ATTRIBUTES` | The environment name, and the version, which is the release's tag |
+
+Set `OTEL_SDK_DISABLED=true` to turn telemetry off. `runserver` is not instrumented; to try it locally, set the endpoint and run gunicorn.
+
+### Secrets
+
 This repository is public, so never commit secrets. To add one:
 
 1. Add it as a GitHub Actions secret.
