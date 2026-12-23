@@ -401,7 +401,7 @@ def get_outgoing_messages(cfg: EmailConfig, date: date) -> Iterable[OutgoingEmai
     yield from func(cfg, slots)
 
 
-def execute_job(cfg: EmailConfig, date: date):
+def execute_job(cfg: EmailConfig, date: date) -> None:
     outgoing = get_outgoing_messages(cfg, date)
 
     for msg in outgoing:

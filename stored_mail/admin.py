@@ -1,8 +1,13 @@
 """Admin for stored email"""
 
+from collections.abc import Iterable
+
 from django.contrib import admin
+from django.db.models import QuerySet
+from django.http import HttpRequest
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
+from django_stubs_ext import StrOrPromise
 
 from . import models
 
@@ -10,21 +15,21 @@ from . import models
 class ViewOnlyAdminMixin:
     """Admin view for mixin that provides view-only access"""
 
-    def has_add_permission(self, request) -> bool:
+    def has_add_permission(self, request: HttpRequest) -> bool:
         """Nobody can add items to a view only model"""
 
         del request
 
         return False
 
-    def has_delete_permission(self, request, obj=None) -> bool:
+    def has_delete_permission(self, request: HttpRequest, obj: object = None) -> bool:
         """Nobody can delete items from a view only model"""
 
         del request, obj
 
         return False
 
-    def has_change_permission(self, request, obj=None) -> bool:
+    def has_change_permission(self, request: HttpRequest, obj: object = None) -> bool:
         """Nobody can change items on a view only model"""
 
         del request, obj
@@ -32,13 +37,17 @@ class ViewOnlyAdminMixin:
         return False
 
 
-class RelatedAddressInline(admin.TabularInline):
+class RelatedAddressInline(
+    admin.TabularInline[models.RelatedAddress, models.OutgoingMessage]
+):
     """Inline for a send address"""
 
     model = models.RelatedAddress
 
 
-class ExtraHeaderInline(admin.TabularInline):
+class ExtraHeaderInline(
+    admin.TabularInline[models.ExtraHeader, models.OutgoingMessage]
+):
     """Inline for extra headers"""
 
     model = models.ExtraHeader
@@ -50,14 +59,18 @@ class OutgoingMailAdminSentStatus(admin.SimpleListFilter):
     title = _("status")
     parameter_name = "status"
 
-    def lookups(self, request, model_admin):
+    def lookups(
+        self, request: HttpRequest, model_admin: admin.ModelAdmin
+    ) -> Iterable[tuple[str, StrOrPromise]]:
         return (
             ("sent", _("Sent")),
             ("unsent", _("Unsent")),
             ("discarded", _("Discarded")),
         )
 
-    def queryset(self, request, queryset):
+    def queryset(
+        self, request: HttpRequest, queryset: QuerySet[models.OutgoingMessage]
+    ) -> QuerySet[models.OutgoingMessage] | None:
         if self.value() == "sent":
             return queryset.filter(sent_at__isnull=False)
 
@@ -71,9 +84,11 @@ class OutgoingMailAdminSentStatus(admin.SimpleListFilter):
                 sent_at__isnull=True, discard_after__gt=timezone.now()
             )
 
+        return None
+
 
 @admin.register(models.OutgoingMessage)
-class OutgoingMailAdmin(ViewOnlyAdminMixin, admin.ModelAdmin):
+class OutgoingMailAdmin(ViewOnlyAdminMixin, admin.ModelAdmin[models.OutgoingMessage]):
     """Admin for outgoing mail"""
 
     inlines = [RelatedAddressInline, ExtraHeaderInline]

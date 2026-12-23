@@ -1,14 +1,17 @@
 """Project-wide middleware"""
 
 import time
+from collections.abc import Callable
+from typing import Any
 from uuid import uuid4
 
+from django.http import HttpRequest, HttpResponse
 from django.urls import Resolver404, resolve
 from loguru import logger
 from opentelemetry import trace
 
 
-def _view_name(request) -> str | None:
+def _view_name(request: HttpRequest) -> str | None:
     if request.resolver_match:
         return request.resolver_match.view_name
 
@@ -24,11 +27,11 @@ class LogContextMiddleware:
     This has to come after the authentication and session middleware.
     """
 
-    def __init__(self, get_response):
+    def __init__(self, get_response: Callable[[HttpRequest], HttpResponse]):
         self.get_response = get_response
 
-    def __call__(self, request):
-        context = {"request_id": uuid4().hex}
+    def __call__(self, request: HttpRequest) -> HttpResponse:
+        context: dict[str, Any] = {"request_id": uuid4().hex}
 
         if request.user.is_authenticated:
             context["user_id"] = request.user.pk

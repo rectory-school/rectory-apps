@@ -1,3 +1,5 @@
+from django.http import HttpRequest
+
 """Monkey patch the Django admin site to also allow a permission check"""
 
 # I feel SO dirty doing this, but admin autodiscover doesn't work if I have a custom admin site,
@@ -6,7 +8,7 @@
 # the groups for permissions, wherein some of those groups would need to grant the equivalent of the staff flag
 
 
-def patched_has_permission(request) -> bool:
+def patched_has_permission(request: HttpRequest) -> bool:
     """
     Patched version of admin site has_permission,
     to allow for the accounts:admin_login permission

@@ -1,5 +1,7 @@
 """Template context processors for accounts"""
 
+from typing import Any
+
 from django.conf import settings
 from django.contrib.auth import REDIRECT_FIELD_NAME
 from django.http import HttpRequest
@@ -9,7 +11,7 @@ from .admin_staff_monkeypatch import patched_has_permission
 from .views import USER_DID_LOGOUT_KEY
 
 
-def account_processors(request: HttpRequest):
+def account_processors(request: HttpRequest) -> dict[str, Any]:
     """Add in the has_admin_access template variable"""
 
     login_url = reverse("accounts:login")

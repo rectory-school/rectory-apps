@@ -20,12 +20,18 @@ When telemetry is on, log lines are also sent over OTLP. See core/telemetry.py.
 
 import logging
 import sys
+from types import FrameType, TracebackType
+from typing import TYPE_CHECKING
 
 import environ
+from gunicorn.config import Config
 from gunicorn.glogging import Logger
 from loguru import logger
 
 from core import telemetry
+
+if TYPE_CHECKING:
+    from loguru import Record
 
 env = environ.Env()
 
@@ -36,21 +42,22 @@ class InterceptHandler(logging.Handler):
     Adapted from the recipe in Loguru's documentation.
     """
 
-    def emit(self, record: logging.LogRecord):
+    def emit(self, record: logging.LogRecord) -> None:
         # A bad log call is reported, rather than raised into the code that made it
         try:
             self._forward(record)
         except Exception:
             self.handleError(record)
 
-    def _forward(self, record: logging.LogRecord):
+    def _forward(self, record: logging.LogRecord) -> None:
         try:
             level: str | int = logger.level(record.levelname).name
         except ValueError:
             level = record.levelno
 
         # Skip the logging module's frames, so the caller is reported
-        frame, depth = sys._getframe(), 0
+        frame: FrameType | None = sys._getframe()
+        depth = 0
         skipped = (__file__, logging.__file__)
         while frame and (depth == 0 or frame.f_code.co_filename in skipped):
             frame = frame.f_back
@@ -58,18 +65,21 @@ class InterceptHandler(logging.Handler):
 
         message = record.getMessage()
 
-        logger.patch(lambda r: r.update(name=record.name)).opt(
-            depth=depth, exception=record.exc_info
-        ).log(level, message)
+        def set_name(logged: Record) -> None:
+            logged["name"] = record.name
+
+        logger.patch(set_name).opt(depth=depth, exception=record.exc_info).log(
+            level, message
+        )
 
 
-def _write(message: str):
+def _write(message: str) -> None:
     # Looked up on each write, so that redirecting stdout also redirects logs
     sys.stdout.write(message)
     sys.stdout.flush()
 
 
-def _console_format(record) -> str:
+def _console_format(record: Record) -> str:
     extra = " <dim>{extra}</dim>" if record["extra"] else ""
 
     return (
@@ -80,7 +90,11 @@ def _console_format(record) -> str:
     )
 
 
-def _log_uncaught(exc_type, value, traceback):
+def _log_uncaught(
+    exc_type: type[BaseException],
+    value: BaseException,
+    traceback: TracebackType | None,
+) -> None:
     if issubclass(exc_type, KeyboardInterrupt):
         sys.__excepthook__(exc_type, value, traceback)
         return
@@ -99,7 +113,7 @@ def log_level() -> int:
         raise ValueError(f"LOG_LEVEL is not a known level: {name!r}") from None
 
 
-def configure_logging():
+def configure_logging() -> None:
     """Set up the Loguru sink. This doesn't need Django to be set up."""
 
     debug = env.bool("DEBUG", default=False)
@@ -148,7 +162,7 @@ class GunicornLogger(Logger):
     set up logging itself.
     """
 
-    def setup(self, cfg):
+    def setup(self, cfg: Config) -> None:
         super().setup(cfg)
         configure_logging()
         logging.basicConfig(

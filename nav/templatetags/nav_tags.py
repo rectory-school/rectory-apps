@@ -1,6 +1,7 @@
 """Core template tags"""
 
 from django import template
+from django.template import Context
 from django.urls import NoReverseMatch, reverse
 from django.utils.html import format_html
 
@@ -12,7 +13,7 @@ ClassList = list[str] | None
 
 
 @register.simple_tag(takes_context=True)
-def auth_button(context):
+def auth_button(context: Context) -> str:
     """Logout button for nav"""
 
     request = context["request"]
@@ -37,8 +38,11 @@ def auth_button(context):
 
 @register.simple_tag(takes_context=True)
 def nav_item(
-    context, title: str, url_name: str, required_permission: str | None = None
-):
+    context: Context,
+    title: str,
+    url_name: str,
+    required_permission: str | None = None,
+) -> str:
     """Determine if the active URL is the current URL"""
 
     request = context["request"]
@@ -65,8 +69,8 @@ def nav_item(
 
 
 def _nav_item(
-    title,
-    url,
+    title: str,
+    url: str,
     li_classes: ClassList = None,
     link_classes: ClassList = None,
     hover: str = "",

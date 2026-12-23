@@ -2,8 +2,9 @@
 
 import email.utils
 from datetime import timedelta
+from typing import Any
 
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandParser
 from django.db import transaction
 from django.utils import timezone
 
@@ -13,12 +14,12 @@ from stored_mail import models
 class Command(BaseCommand):
     help = "Create a sample email"
 
-    def add_arguments(self, parser) -> None:
+    def add_arguments(self, parser: CommandParser) -> None:
         parser.add_argument("from_address")
         parser.add_argument("to_address")
         parser.add_argument("--count", type=int, default=1)
 
-    def handle(self, *args, **options):
+    def handle(self, *args: Any, **options: Any) -> None:
         from_name, from_address = email.utils.parseaddr(options["from_address"])
         to_name, to_address = email.utils.parseaddr(options["to_address"])
         count = options["count"]

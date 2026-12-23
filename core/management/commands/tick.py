@@ -1,5 +1,7 @@
 """The hourly scheduled job"""
 
+from typing import Any
+
 from django.conf import settings
 from django.core.management.base import CommandError
 from django.utils import timezone
@@ -12,7 +14,7 @@ from stored_mail.sending import send_queued
 class Command(JobCommand):
     help = "Queue the reports that are due, and send queued mail"
 
-    def handle(self, *args, **opts):
+    def handle(self, *args: Any, **opts: Any) -> None:
         problems: list[str] = []
 
         if failed := queue_due_reports(timezone.now()):

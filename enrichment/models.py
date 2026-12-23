@@ -59,7 +59,7 @@ RELATED_ADDRESS_CHOICES = (
 )
 
 
-def _choice_length(opts: Sequence[tuple[str, str]]):
+def _choice_length(opts: Sequence[tuple[str, str]]) -> int:
     return max(len(p[0]) for p in opts)
 
 
@@ -82,7 +82,7 @@ class Slot(models.Model):
     class Meta:
         ordering = ["date", "title"]
 
-    def __str__(self):
+    def __str__(self) -> str:
         if self.title:
             return f"{self.date}: {self.title}"
 
@@ -120,7 +120,7 @@ class Option(models.Model):
 
     history = HistoricalRecords()
 
-    def __str__(self):
+    def __str__(self) -> str:
         teacher: Teacher = self.teacher
         if self.description:
             return f"{teacher.formal_name}: {self.description} in {self.location}"
@@ -183,7 +183,7 @@ class Signup(models.Model):
             ),
         )
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"{self.slot}/{self.student}: {self.option}"
 
 
@@ -200,7 +200,7 @@ class EditConfig(models.Model):
         help_text="When the slot should be locked out",
     )
 
-    def __str__(self):
+    def __str__(self) -> str:
         return self.get_weekday_display()
 
 
@@ -257,7 +257,7 @@ class EmailConfig(models.Model):
 
     history = HistoricalRecords()
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"{self.get_report_display()}: {', '.join(self.weekday_labels)} at {self.time}"
 
     @property
@@ -335,5 +335,5 @@ class RelatedAddress(models.Model):
         max_length=_choice_length(RELATED_ADDRESS_CHOICES),
     )
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"{self.get_field_display()}: {self.address}"

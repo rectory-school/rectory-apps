@@ -8,9 +8,10 @@ from typing import Any
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin, PermissionRequiredMixin
+from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import SuspiciousOperation
 from django.db.models import Q
-from django.http import HttpRequest, HttpResponseRedirect, JsonResponse
+from django.http import HttpRequest, HttpResponse, HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.template.defaultfilters import pluralize
 from django.urls import reverse, reverse_lazy
@@ -20,6 +21,7 @@ from django.views.generic import FormView, TemplateView
 from pydantic import BaseModel, ValidationError, field_validator
 
 import accounts.models
+from accounts.models import User
 from blackbaud.advising import get_advisees
 from blackbaud.models import AdvisoryCourse, AdvisorySchool, Student, Teacher
 from enrichment.bulk import BulkAssignment, Outcome
@@ -66,6 +68,8 @@ class AnyPermissionRequiredMixin(PermissionRequiredMixin):
     Django's PermissionRequiredMixin requires every permission in
     `permission_required`; this only requires one of them.
     """
+
+    request: HttpRequest
 
     def has_permission(self) -> bool:
         user = self.request.user
@@ -138,13 +142,13 @@ class AssignView(LoginRequiredMixin, BaseDateMixin, TemplateView):
     def get_generator(self) -> GridGenerator:
         return GridGenerator(self.user, self.slots, self.students)
 
-    def get(self, request, *args: Any, **kwargs: Any):
+    def get(self, request: HttpRequest, *args: Any, **kwargs: Any) -> HttpResponse:
         if not self.students:
             return HttpResponseRedirect(reverse("enrichment:index"))
 
         return super().get(request, *args, **kwargs)
 
-    def get_context_data(self, **kwargs) -> dict[str, Any]:
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         context = super().get_context_data(**kwargs)
         base_date = self.get_base_date()
         today = get_monday()
@@ -242,7 +246,7 @@ class BulkAssignView(AssignAllPermissionRequired, FormView):
     def get_form_kwargs(self) -> dict[str, Any]:
         return {**super().get_form_kwargs(), "user": self.request.user}
 
-    def form_valid(self, form: BulkAssignForm):
+    def form_valid(self, form: BulkAssignForm) -> HttpResponse:
         data = form.cleaned_data
         assert isinstance(self.request.user, accounts.models.User)
 
@@ -388,7 +392,7 @@ class WeeklyReportView(PermissionRequiredMixin, BaseDateMixin, TemplateView):
         }
 
 
-def get_monday(d: date | None = None):
+def get_monday(d: date | None = None) -> date:
     today = date.today()
     if d:
         today = d
@@ -409,7 +413,7 @@ class AssignInput(BaseModel):
 
     @field_validator("slot_id")
     @classmethod
-    def slot_must_exist(cls, v):
+    def slot_must_exist(cls, v: int) -> int:
         if not Slot.objects.filter(pk=v).exists():
             raise ValueError("Slot does not exist")
 
@@ -417,7 +421,7 @@ class AssignInput(BaseModel):
 
     @field_validator("student_id")
     @classmethod
-    def student_must_exist(cls, v):
+    def student_must_exist(cls, v: int) -> int:
         if not Student.objects.filter(pk=v).exists():
             raise ValueError("Student does not exist")
 
@@ -425,7 +429,7 @@ class AssignInput(BaseModel):
 
     @field_validator("option_id")
     @classmethod
-    def option_must_exist(cls, v):
+    def option_must_exist(cls, v: int | None) -> int | None:
         if not v:
             return v
 
@@ -547,7 +551,7 @@ def _parse_date(s: str) -> date:
     return date(year, month, day)
 
 
-def _user_can_assign_student(user, student: Student) -> bool:
+def _user_can_assign_student(user: User | AnonymousUser, student: Student) -> bool:
     """Check if a user can assign a given student"""
 
     assign_any_perms = (

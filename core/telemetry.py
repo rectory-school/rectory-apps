@@ -14,12 +14,18 @@ purpose: people are identified by user ID.
 
 import os
 import traceback
+from typing import TYPE_CHECKING
 from uuid import uuid4
 
 from django.conf import settings
+from django.http import HttpRequest
 from loguru import logger
 from opentelemetry import logs, metrics, trace
 from opentelemetry.logs import SeverityNumber
+
+if TYPE_CHECKING:
+    from loguru import Message, Record
+    from opentelemetry.sdk.trace import Span
 
 # Log fields that hold details about people. They stay in stdout, but are not sent.
 PERSONAL_LOG_FIELDS = {"email", "row"}
@@ -30,7 +36,7 @@ REDACTED = "[redacted]"
 _otel_logger: logs.Logger | None = None
 
 
-def _scrub_request_span(span, request):
+def _scrub_request_span(span: Span, request: HttpRequest) -> None:
     """Remove query strings, which can hold search terms"""
 
     attributes = span.attributes or {}
@@ -39,7 +45,7 @@ def _scrub_request_span(span, request):
         span.set_attribute("url.query", REDACTED)
 
 
-def add_trace_ids(record):
+def add_trace_ids(record: Record) -> None:
     """Loguru patcher that ties each log line to the current span"""
 
     context = trace.get_current_span().get_span_context()
@@ -63,13 +69,16 @@ def _severity(level: int) -> SeverityNumber:
     return SeverityNumber.TRACE
 
 
-def _attribute(value):
+def _attribute(value: object) -> str | bool | int | float:
     return value if isinstance(value, str | bool | int | float) else str(value)
 
 
-def _send_log(message):
+def _send_log(message: Message) -> None:
     record = message.record
     name = record["name"] or ""
+
+    # The sink is only added once telemetry is on
+    assert _otel_logger
 
     # Logs written while exporting would be exported in turn, forever
     if name.startswith("opentelemetry") or name == "urllib3.connectionpool":
@@ -84,7 +93,7 @@ def _send_log(message):
     attributes["code.function.name"] = f"{name}.{record['function']}"
     attributes["code.line.number"] = record["line"]
 
-    if exception := record["exception"]:
+    if (exception := record["exception"]) and exception.type:
         attributes["exception.type"] = exception.type.__name__
         attributes["exception.message"] = str(exception.value)
         attributes["exception.stacktrace"] = "".join(
@@ -100,14 +109,14 @@ def _send_log(message):
     )
 
 
-def add_log_sink(level: int):
+def add_log_sink(level: int) -> None:
     """Send log lines too, if telemetry is on"""
 
     if _otel_logger:
         logger.add(_send_log, level=level, format="{message}")
 
 
-def setup():
+def setup() -> None:
     """Turn on telemetry, if there is somewhere to send it"""
 
     global _otel_logger

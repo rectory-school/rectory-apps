@@ -3,13 +3,14 @@
 from django import forms
 from django.contrib import admin, messages
 from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
+from django.db.models import QuerySet
 from django.http import HttpRequest
 from django.utils.translation import gettext_lazy as _
 
 from . import models
 
 
-class AddUserFormWithoutPassword(forms.ModelForm):
+class AddUserFormWithoutPassword(forms.ModelForm[models.User]):
     """Add a user without a password"""
 
     # This really just overrides clean so it isn't checking for passwords.
@@ -22,7 +23,7 @@ class AddUserFormWithoutPassword(forms.ModelForm):
 
 
 @admin.register(models.User)
-class UserAdmin(DjangoUserAdmin):
+class UserAdmin(DjangoUserAdmin[models.User]):
     """Admin user model"""
 
     add_form = AddUserFormWithoutPassword
@@ -61,14 +62,18 @@ class UserAdmin(DjangoUserAdmin):
     ordering = ("email",)
 
     @admin.display(boolean=True)
-    def has_password(self, obj: models.User | None = None):
+    def has_password(self, obj: models.User | None = None) -> bool | None:
         """Determine if the user can log in directly"""
 
         if obj:
             return obj.password != ""
 
+        return None
+
     @admin.action(permissions=["change"])
-    def clear_password(self, request: HttpRequest, queryset):
+    def clear_password(
+        self, request: HttpRequest, queryset: QuerySet[models.User]
+    ) -> None:
         """Clear the user's password to force a Google login"""
 
         if (

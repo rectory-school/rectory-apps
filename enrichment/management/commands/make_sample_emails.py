@@ -1,6 +1,7 @@
 """Tests for the email system"""
 
 from datetime import date, datetime, time, timedelta
+from typing import Any
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
@@ -28,7 +29,7 @@ class Rollback(Exception):
 class Command(BaseCommand):
     help = "Make all the sample emails"
 
-    def handle(self, *args, **options):
+    def handle(self, *args: Any, **options: Any) -> None:
         try:
             with transaction.atomic():
                 _make_samples()
@@ -37,7 +38,7 @@ class Command(BaseCommand):
             pass
 
 
-def _make_samples():
+def _make_samples() -> None:
     blackbaud.models.AdvisoryCourse.objects.all().delete()
     blackbaud.models.AdvisorySchool.objects.all().delete()
 
@@ -211,14 +212,14 @@ def _make_samples():
             msgs = get_outgoing_messages(cfg, slot.date)
 
             for i, msg in enumerate(msgs):
-                try:
-                    html = msg.message_html
+                # A missing template gives None, rather than raising
+                if (html := msg.message_html) is None:
+                    print(f"Did not have html template for {cfg.report}")
+                else:
                     with open(
                         f"scratch/email-sample/{msg.cfg.report}_{i}.html", "w"
                     ) as f_out:
                         f_out.write(html)
-                except TemplateDoesNotExist:
-                    print(f"Did not have html template for {cfg.report}")
 
                 try:
                     text = msg.message_text
