@@ -9,6 +9,7 @@ import pytest
 import yaml
 from django.conf import settings as django_settings
 from django.contrib.auth.models import Permission
+from django.core.exceptions import ValidationError
 from django.core.mail.backends.base import BaseEmailBackend
 from django.core.management import CommandError, call_command, load_command_class
 from django.db import connection
@@ -18,7 +19,12 @@ from django.utils import timezone
 
 from accounts.models import User
 from enrichment.admin import upcoming_friday
-from enrichment.models import AllSignupsSettings, Slot, parse_addresses
+from enrichment.models import (
+    AllSignupsSettings,
+    Slot,
+    parse_addresses,
+    validate_addresses,
+)
 from stored_mail.models import OutgoingMessage, RelatedAddress
 
 
@@ -140,11 +146,24 @@ def test_failed_send_is_left_for_a_later_run(settings):
     _queue("First")
     _queue("Second")
 
-    call_command("send_queued_mail")
+    with pytest.raises(CommandError, match="2 queued emails"):
+        call_command("send_queued_mail")
 
     for message in OutgoingMessage.objects.all():
         assert message.sent_at is None
         assert message.last_send_attempt is not None
+
+
+@pytest.mark.django_db
+def test_report_command_fails_when_sending_fails(settings):
+    settings.EMAIL_BACKEND = f"{__name__}.BrokenBackend"
+    _enable()
+    _slot(1)
+
+    with pytest.raises(CommandError, match="1 queued emails"):
+        _run("--days-ahead", "1")
+
+    assert OutgoingMessage.objects.get().last_send_attempt is not None
 
 
 def test_scheduled_commands_are_valid():
@@ -172,6 +191,23 @@ def test_parse_addresses():
         ("Smith, Jane", "jane@example.org"),
         ("", "joe@example.org"),
     ]
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "Jane <jane@example.org>, Joe <joe@example.org>",
+        "jane@example.org, Joe <joe@example.org>",
+        "jane@example.org, joe@example.org",
+    ],
+)
+def test_rejects_several_addresses_on_a_line(value: str):
+    with pytest.raises(ValidationError):
+        validate_addresses(value)
+
+
+def test_accepts_one_address_per_line():
+    validate_addresses("Smith, Jane <jane@example.org>\njoe@example.org")
 
 
 @pytest.mark.parametrize(
@@ -228,18 +264,34 @@ def test_send_now_rejects_past_dates(client, superuser, static_files):
 
 # The mail is sent from another thread, which only sees committed data
 @pytest.mark.django_db(transaction=True)
-def test_send_now_sends_even_when_not_scheduled(client, superuser, mailoutbox):
+def test_send_now_sends_once_even_when_not_scheduled(
+    client, superuser, mailoutbox, static_files
+):
     _enable(enabled=False)
     slot = _slot(1)
     client.force_login(superuser)
 
-    response = client.post(_url(), {"start": slot.date, "end": slot.date})
+    data = {"start": slot.date, "end": slot.date}
+    data["token"] = client.get(_url(), data).context["token"]
+    response = client.post(_url(), data)
+    second_click = client.post(_url(), data)
     for thread in running_threads():
         if thread.name == "send-queued-mail":
             thread.join(timeout=10)
 
-    assert response.status_code == 302
+    assert response.status_code == second_click.status_code == 302
     assert [msg.subject for msg in mailoutbox] == ["Enrichment signups"]
+
+
+@pytest.mark.django_db
+def test_send_now_requires_a_preview(client, superuser):
+    _enable()
+    slot = _slot(1)
+    client.force_login(superuser)
+
+    client.post(_url(), {"start": slot.date, "end": slot.date})
+
+    assert not OutgoingMessage.objects.exists()
 
 
 @pytest.mark.django_db

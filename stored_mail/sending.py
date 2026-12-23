@@ -28,18 +28,25 @@ def _ready_to_send() -> QuerySet[models.OutgoingMessage]:
     )
 
 
-def send_queued():
-    """Send every email that is ready to go.
+def send_queued() -> int:
+    """Send every email that is ready to go, and return how many failed.
 
     Each message is committed as it goes, so being stopped partway through
     doesn't send the earlier ones again.
     """
 
+    failed = 0
+
     for pk in list(_ready_to_send().values_list("pk", flat=True)):
-        _send_one(pk)
+        if not _send_one(pk):
+            failed += 1
+
+    return failed
 
 
-def _send_one(pk: int):
+def _send_one(pk: int) -> bool:
+    """Send one email, returning False if that failed"""
+
     with transaction.atomic():
         to_send = (
             _ready_to_send().select_for_update(skip_locked=True).filter(pk=pk).first()
@@ -47,7 +54,7 @@ def _send_one(pk: int):
 
         # Another process has sent it, or is sending it now
         if not to_send:
-            return
+            return True
 
         try:
             log.info("Sending message", message_id=to_send.pk)
@@ -64,3 +71,4 @@ def _send_one(pk: int):
             to_send.last_send_attempt = timezone.now()
 
         to_send.save()
+        return to_send.sent_at is not None

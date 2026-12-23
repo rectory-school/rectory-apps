@@ -38,6 +38,7 @@ class ReportCommand(BaseCommand):
 
         today = timezone.localdate()
         error: Exception | None = None
+        failed = 0
 
         if self.settings_model.get_solo().enabled:
             try:
@@ -51,8 +52,11 @@ class ReportCommand(BaseCommand):
             self.stdout.write("This report is not enabled")
 
         if not opts["no_send"] and settings.STORED_MAIL_SEND_ENABLED:
-            send_queued()
+            failed = send_queued()
 
         # Fail only after sending, so a broken report doesn't hold up the queue
         if error:
             raise CommandError("The emails could not be created") from error
+
+        if failed:
+            raise CommandError(f"{failed} queued emails could not be sent")

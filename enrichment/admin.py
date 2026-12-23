@@ -16,6 +16,7 @@ from django.template.defaultfilters import pluralize
 from django.template.response import TemplateResponse
 from django.urls import path, reverse
 from django.utils import timezone
+from django.utils.crypto import get_random_string
 from django.utils.formats import date_format
 from django.utils.html import format_html, format_html_join
 from django.utils.safestring import mark_safe
@@ -360,12 +361,31 @@ class ReportSettingsAdmin(SingletonModelAdmin):
         else:
             form = SendNowForm(request.GET if "start" in request.GET else defaults)
 
+        # Each preview can be sent once, so a second click doesn't send it again
+        token_key = f"send_now_{self.model._meta.model_name}"
+        token = None
+
         slots = []
         if form.is_valid():
             start, end = form.cleaned_data["start"], form.cleaned_data["end"]
 
             if request.method == "POST":
+                expected = request.session.pop(token_key, None)
+                # Don't leave the token usable while the emails are created
+                request.session.save()
+
+                if not expected or request.POST.get("token") != expected:
+                    self.message_user(
+                        request,
+                        "This was already submitted or the page was out of date, "
+                        "so nothing was sent this time",
+                        messages.WARNING,
+                    )
+                    return redirect(request.path)
+
                 return self._send(request, start, end)
+
+            token = request.session[token_key] = get_random_string(32)
 
             slots = models.Slot.objects.filter(date__gte=start, date__lte=end).order_by(
                 "date", "pk"
@@ -389,6 +409,7 @@ class ReportSettingsAdmin(SingletonModelAdmin):
                 "media": self.media + form.media,
                 "form": form,
                 "slots": slots,
+                "token": token,
                 "recipients": self.recipients,
                 "additional": additional,
             },

@@ -178,7 +178,12 @@ def parse_addresses(value: str) -> list[tuple[str, str]]:
 
 
 def validate_addresses(value: str):
-    for _, address in parse_addresses(value):
+    for name, address in parse_addresses(value):
+        # With several addresses on a line, all but the last would be taken
+        # as a name, and never be sent to
+        if re.search(r"[<>@]", name):
+            raise ValidationError(f"Put only one address on each line, not {name!r}")
+
         try:
             validate_email(address)
         except ValidationError:

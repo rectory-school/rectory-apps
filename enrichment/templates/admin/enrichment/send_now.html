@@ -7,7 +7,7 @@
 {% endblock %}
 
 {% block content %}
-<form method="get">
+<form method="get" id="preview-form">
   {{ form.as_p }}
   <input type="submit" value="Preview these dates">
 </form>
@@ -30,13 +30,48 @@
   {% endfor %}
 
   {% if slots %}
-    <form method="post">
+    <form method="post" id="send-form">
       {% csrf_token %}
       <input type="hidden" name="start" value="{{ form.cleaned_data.start|date:'Y-m-d' }}">
       <input type="hidden" name="end" value="{{ form.cleaned_data.end|date:'Y-m-d' }}">
+      <input type="hidden" name="token" value="{{ token }}">
       <p>This emails the real recipients immediately.</p>
-      <input type="submit" value="Send now">
+      <p id="dates-changed" hidden>The dates have changed. Preview them before sending.</p>
+      <input type="submit" value="Send now for {{ form.cleaned_data.start|date:'D, M j' }}{% if form.cleaned_data.end != form.cleaned_data.start %} to {{ form.cleaned_data.end|date:'D, M j' }}{% endif %}">
     </form>
+    <script>
+      (function () {
+        const previewForm = document.getElementById("preview-form");
+        const sendForm = document.getElementById("send-form");
+        const button = sendForm.querySelector("[type=submit]");
+        const dates = Array.from(previewForm.querySelectorAll("[name=start], [name=end]"));
+        let submitted = false;
+
+        function update() {
+          const changed = dates.some((input) => input.value !== input.defaultValue);
+          button.disabled = submitted || changed;
+          document.getElementById("dates-changed").hidden = !changed;
+          return changed;
+        }
+
+        // The calendar popup sets the value without an input or change event,
+        // but does focus the field afterwards
+        for (const event of ["input", "change", "focusin"]) {
+          previewForm.addEventListener(event, update);
+        }
+        // The browser can restore edited dates after a reload
+        window.addEventListener("pageshow", update);
+
+        sendForm.addEventListener("submit", function (event) {
+          if (submitted || update()) {
+            event.preventDefault();
+            return;
+          }
+          submitted = true;
+          update();
+        });
+      })();
+    </script>
   {% endif %}
 {% endif %}
 {% endblock %}
