@@ -232,3 +232,48 @@ def test_excluded_course():
     PreferredTeacherExclusion.objects.create(course=project_read)
 
     assert teachers_for_students([student], {day}) == {(student, day): {both}}
+
+
+@pytest.mark.django_db
+def test_enrollment_date_boundaries():
+    school = School.objects.create(sis_id=uuid4().hex, name="School", active=True)
+    course = Course.objects.create(sis_id=uuid4().hex, title="Math", active=True)
+    student = Student.objects.create(sis_id=uuid4().hex, active=True)
+    first, last = date(2022, 3, 1), date(2022, 3, 31)
+
+    def enroll(begin: date, end: date) -> Teacher:
+        """A section of its own, with the student and a teacher enrolled"""
+
+        section = Class.objects.create(
+            sis_id=uuid4().hex, course=course, school=school, active=True
+        )
+        teacher = Teacher.objects.create(sis_id=uuid4().hex, active=True)
+        common = {
+            "section": section,
+            "school": school,
+            "begin_date": begin,
+            "end_date": end,
+            "active": True,
+        }
+        StudentEnrollment.objects.create(sis_id=uuid4().hex, student=student, **common)
+        TeacherEnrollment.objects.create(sis_id=uuid4().hex, teacher=teacher, **common)
+        return teacher
+
+    enroll(date(2021, 9, 1), date(2022, 2, 28))
+    ends_on_first = enroll(date(2021, 9, 1), first)
+    starts_on_last = enroll(last, date(2022, 6, 1))
+    enroll(date(2022, 4, 1), date(2022, 6, 1))
+    # Within the range of the dates, but not on either of them
+    enroll(date(2022, 3, 10), date(2022, 3, 20))
+
+    assert teachers_for_students([student], {first, last}) == {
+        (student, first): {ends_on_first},
+        (student, last): {starts_on_last},
+    }
+
+
+@pytest.mark.django_db
+def test_no_dates():
+    student = Student.objects.create(sis_id=uuid4().hex, active=True)
+
+    assert teachers_for_students([student], set()) == {}
