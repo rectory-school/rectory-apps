@@ -18,7 +18,6 @@ dependencies = [
     "requests~=2.34.2",
     "django-anymail[mailgun]~=15.1",
     "django-lb-health-check<2.0,>=1.0",
-    "django-quick-jobs>=0.4.0",
     "structlog>=26.1.0",
     "django-solo~=2.5.1",
     "django-structlog~=10.1.0",

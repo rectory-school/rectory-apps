@@ -128,7 +128,6 @@ INSTALLED_APPS = [
     "bootstrap4",
     "django_bootstrap_breadcrumbs",
     "solo",
-    "job_runner",
     "simple_history",
     "hijack",
     "hijack.contrib.admin",
@@ -136,6 +135,7 @@ INSTALLED_APPS = [
 ]
 
 LOCAL_APPS = [
+    "core",
     "accounts",
     "nav",
     "stored_mail",

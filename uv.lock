@@ -475,19 +475,6 @@ wheels = [
 ]
 
 [[package]]
-name = "django-quick-jobs"
-version = "0.4.0"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "django" },
-    { name = "structlog" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/3a/2c/032f48640ffb5934cd91e721a2a6f6f7cdb9dd7933168a241c51b4f3a316/django-quick-jobs-0.4.0.tar.gz", hash = "sha256:4cb68d9b13cf0de589e0dfed3ca535f5a89277b8a5db5579a25ddeeeb932a70a", size = 17436, upload-time = "2022-10-21T21:09:34.526Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/67/ff/b34d258559af2b4adb69a0dc4a067de0a7f4dc7097f325b57a66495dab79/django_quick_jobs-0.4.0-py3-none-any.whl", hash = "sha256:4115a025621c64749672d2a83537dfd71a4d34d99e83617439a19803122efbbb", size = 18946, upload-time = "2022-10-21T21:09:35.701Z" },
-]
-
-[[package]]
 name = "django-safemigrate"
 version = "6.0"
 source = { registry = "https://pypi.org/simple" }
@@ -1215,7 +1202,6 @@ dependencies = [
     { name = "django-hijack" },
     { name = "django-lb-health-check" },
     { name = "django-node-assets" },
-    { name = "django-quick-jobs" },
     { name = "django-safemigrate" },
     { name = "django-simple-history" },
     { name = "django-solo" },
@@ -1257,7 +1243,6 @@ requires-dist = [
     { name = "django-hijack", specifier = "~=3.7.8" },
     { name = "django-lb-health-check", specifier = ">=1.0,<2.0" },
     { name = "django-node-assets", specifier = ">=0.9.16,<1.0.0" },
-    { name = "django-quick-jobs", specifier = ">=0.4.0" },
     { name = "django-safemigrate", specifier = "~=6.0" },
     { name = "django-simple-history", specifier = "~=3.13.0" },
     { name = "django-solo", specifier = "~=2.5.1" },

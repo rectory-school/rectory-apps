@@ -21,10 +21,12 @@ All of these run the same image:
 | Component | Type | Command |
 | --- | --- | --- |
 | `web` | Service | The Dockerfile's default (gunicorn) |
-| `background-job-runner` | Worker | `python manage.py run_jobs` |
 | `sis-sync` | Scheduled job, hourly | `python manage.py sis_sync` |
+| `tick` | Scheduled job, hourly | `python manage.py tick` |
 | `safe-migrate` | Pre-deploy job | `python manage.py safemigrate` |
 | `migrate` | Post-deploy job | `python manage.py migrate` |
+
+`sis-sync` runs on the hour. `tick` runs at five past: it queues the report emails that are due, and sends queued mail, so mail waits for the next run. A failed run of either raises a DigitalOcean alert.
 
 Migrations run before the deploy unless they are marked `Safe.after_deploy()`, so an unmarked migration must work with the old version of the code still running. Mark anything that would break it, such as dropping a column, with `Safe.after_deploy()` and it will run in the post-deploy job instead. See [django-safemigrate](https://github.com/aspiredu/django-safemigrate) for details.
 

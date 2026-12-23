@@ -1,10 +1,11 @@
 from collections.abc import Iterable
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any, NamedTuple
 
 import premailer
 import structlog
 from django.conf import settings
+from django.db import transaction
 from django.template.loader import TemplateDoesNotExist, render_to_string
 from django.utils import timezone
 
@@ -411,6 +412,31 @@ def execute_job(cfg: EmailConfig, date: date):
 
     cfg.last_sent = timezone.now()
     cfg.save()
+
+
+def queue_due_reports(now: datetime) -> int:
+    """Queue every report that is due, and return how many failed"""
+
+    failed = 0
+    pks = EmailConfig.objects.filter(enabled=True).values_list("pk", flat=True)
+
+    for pk in list(pks):
+        try:
+            # The exception has to leave the atomic block for the messages
+            # created before the failure to be rolled back. Otherwise they
+            # would be sent, and then created again on the next tick.
+            with transaction.atomic():
+                cfg = EmailConfig.objects.select_for_update().get(pk=pk)
+                send_at = cfg.next_send(now)
+
+                if send_at and send_at <= now:
+                    log.info("Queueing report", config_id=pk, report=cfg.report)
+                    execute_job(cfg, send_at.date())
+        except Exception:
+            log.exception("Unable to queue report", config_id=pk)
+            failed += 1
+
+    return failed
 
 
 def comma_format_list(elems: list[str]) -> str:
