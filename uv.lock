@@ -1466,21 +1466,21 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "dj-database-url", specifier = "~=3.2.0" },
+    { name = "dj-database-url", specifier = "~=3.2" },
     { name = "django", specifier = "~=5.2.17" },
     { name = "django-anymail", extras = ["mailgun"], specifier = "~=15.1" },
     { name = "django-hijack", specifier = "~=3.8" },
     { name = "django-lb-health-check", specifier = ">=1.0,<2.0" },
     { name = "django-linear-migrations", specifier = "~=2.19" },
     { name = "django-safemigrate", specifier = "~=6.0" },
-    { name = "django-simple-history", specifier = "~=3.13.0" },
+    { name = "django-simple-history", specifier = "~=3.13" },
     { name = "django-solo", specifier = "~=2.8" },
     { name = "django-stubs-ext", specifier = "~=5.2.9" },
     { name = "frozendict", specifier = "~=2.5" },
     { name = "google-auth", specifier = "~=2.63" },
     { name = "gunicorn", specifier = "~=27.0" },
     { name = "loguru", specifier = ">=0.8.0" },
-    { name = "openpyxl", specifier = "~=3.1.5" },
+    { name = "openpyxl", specifier = "~=3.1" },
     { name = "opentelemetry-exporter-otlp-proto-http", specifier = ">=1.46.2" },
     { name = "opentelemetry-instrumentation-django", specifier = ">=0.67b2" },
     { name = "opentelemetry-instrumentation-psycopg", specifier = ">=0.67b2" },
@@ -1490,9 +1490,9 @@ requires-dist = [
     { name = "premailer", specifier = ">=3.10.0,<4.0.0" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.3.4" },
     { name = "pydantic", specifier = "~=2.14" },
-    { name = "pydantic-settings", specifier = "~=2.16.4" },
-    { name = "requests", specifier = "~=2.34.2" },
-    { name = "whitenoise", specifier = "~=6.12.0" },
+    { name = "pydantic-settings", specifier = "~=2.16" },
+    { name = "requests", specifier = "~=2.34" },
+    { name = "whitenoise", specifier = "~=6.12" },
 ]
 
 [package.metadata.requires-dev]
