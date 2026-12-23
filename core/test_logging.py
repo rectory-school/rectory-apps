@@ -13,6 +13,7 @@ from django.contrib.auth.models import AnonymousUser
 from django.contrib.sessions.backends.db import SessionStore
 from django.http import HttpResponse
 from django.test import RequestFactory
+from django.urls import reverse
 from loguru import logger
 
 from core.logging import configure_logging
@@ -135,11 +136,47 @@ def test_request_context(configure, capsys, superuser):
     request.session = SessionStore()
     LogContextMiddleware(view)(request)
 
-    first, second = [r["extra"] for r in _records(capsys.readouterr().out)]
+    first, second = [
+        r["extra"]
+        for r in _records(capsys.readouterr().out)
+        if r["message"] == "in view"
+    ]
     assert first["user_id"] == superuser.pk
     assert first["real_user_id"] == "42"
     assert set(second) == {"request_id"}
     assert first["request_id"] != second["request_id"]
+
+
+def _access_records(output: str) -> list[dict]:
+    return [r["extra"] for r in _records(output) if r["message"] == "Request handled"]
+
+
+@pytest.mark.django_db
+def test_access_log(configure, capsys, client, superuser):
+    client.force_login(superuser)
+    configure()
+
+    client.get("/accounts/login/?next=/private")
+
+    [extra] = _access_records(capsys.readouterr().out)
+    assert extra["user_id"] == superuser.pk
+    assert extra["method"] == "GET"
+    assert extra["path"] == "/accounts/login/"
+    assert extra["view"] == "accounts:login"
+    assert extra["status"] == 302
+    assert extra["duration_ms"] >= 0
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("suffix", ["", "extra/"])
+def test_access_log_hides_login_codes(configure, capsys, client, suffix):
+    configure()
+    path = reverse("accounts:login-email", kwargs={"code": "sensitive-code"})
+
+    client.get(path + suffix)
+
+    [extra] = _access_records(capsys.readouterr().out)
+    assert extra["path"] == f"/accounts/login/email/[redacted]/{suffix}"
 
 
 def _environment(tmp_path) -> dict[str, str]:

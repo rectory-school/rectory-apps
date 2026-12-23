@@ -1,12 +1,18 @@
 """Project-wide middleware"""
 
+import re
+import time
 from uuid import uuid4
 
 from loguru import logger
 
+# The emailed login link carries its code in the path, and anyone reading the
+# logs could use it to log in
+LOGIN_CODE = re.compile(r"(/accounts/login/email/)[^/]+")
+
 
 class LogContextMiddleware:
-    """Tags every log line written during a request with who made it
+    """Logs each request, and tags every line written during it with who made it
 
     This has to come after the authentication and session middleware.
     """
@@ -25,4 +31,18 @@ class LogContextMiddleware:
             context["real_user_id"] = history[0]
 
         with logger.contextualize(**context):
-            return self.get_response(request)
+            start = time.monotonic()
+            response = self.get_response(request)
+            duration = time.monotonic() - start
+
+            match = request.resolver_match
+
+            logger.bind(
+                method=request.method,
+                path=LOGIN_CODE.sub(r"\1[redacted]", request.path),
+                view=match.view_name if match else None,
+                status=response.status_code,
+                duration_ms=round(duration * 1000, 1),
+            ).info("Request handled")
+
+            return response
