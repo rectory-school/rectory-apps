@@ -2,7 +2,8 @@
 
 import json
 import re
-from datetime import time, timedelta
+from datetime import datetime, time, timedelta
+from io import BytesIO
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -11,6 +12,7 @@ from django.contrib.auth.models import Permission
 from django.contrib.messages import get_messages
 from django.urls import reverse
 from django.utils import timezone
+from openpyxl import load_workbook
 
 import blackbaud.models
 from accounts.models import User
@@ -591,3 +593,41 @@ def test_menu_does_not_count_a_week_without_slots(
     content = client.get("/").content.decode()
 
     assert "Nothing scheduled this week" in content
+
+
+@pytest.mark.usefixtures("static_files")
+def test_location_rosters_export(data, client, superuser):
+    # Text that a spreadsheet would otherwise run
+    LocationOverride.objects.create(
+        slot=data.first_slot, option=data.option, location="=1+1"
+    )
+    _sign_up(data, data.first_slot)
+    client.force_login(superuser)
+
+    response = _report(data, client, "location-rosters-export")
+    sheet = load_workbook(BytesIO(response.content))["Rosters"]
+
+    header, row = sheet.iter_rows()
+    assert [cell.value for cell in header] == [
+        "Date",
+        "Facilitator",
+        "Location",
+        "Student",
+    ]
+    day = row[0].value
+    assert isinstance(day, datetime)
+    assert day.date() == data.first_slot.date
+    assert [cell.value for cell in row[1:]] == [
+        "facilitator Teacher",
+        "=1+1",
+        "Jimmy Neutron",
+    ]
+    assert row[2].data_type == "s"
+
+
+def test_location_rosters_export_requires_permission(client):
+    client.force_login(User.objects.create(email="user@example.org"))
+
+    response = client.get(reverse("enrichment:location-rosters-export"))
+
+    assert response.status_code == 403

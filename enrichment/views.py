@@ -24,6 +24,7 @@ from accounts.models import User
 from blackbaud.advising import get_advisees
 from blackbaud.models import AdvisoryCourse, AdvisorySchool, Student, Teacher
 from enrichment.bulk import BulkAssignment, Outcome
+from enrichment.export import rosters_workbook
 from enrichment.forms import BulkAssignForm
 from enrichment.models import Option, Signup, Slot
 from enrichment.slots import (
@@ -467,11 +468,27 @@ class LocationRostersView(ReportView):
         grid = self.get_generator()
 
         return {
+            "week_of": self.get_base_date().isoformat(),
             "by_option": [
                 (slot, grid.roster[slot], grid.unassigned_by_slot[slot])
                 for slot in grid.slots
             ],
         }
+
+
+class LocationRostersExportView(ReportView):
+    """The location rosters as a spreadsheet"""
+
+    def get(self, request: HttpRequest, *args: Any, **kwargs: Any) -> HttpResponse:
+        filename = f"rosters-{self.get_base_date().isoformat()}.xlsx"
+
+        return HttpResponse(
+            rosters_workbook(self.get_generator()),
+            content_type=(
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            ),
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )
 
 
 def get_monday(d: date | None = None) -> date:

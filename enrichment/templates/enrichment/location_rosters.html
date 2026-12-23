@@ -4,6 +4,10 @@
 
 {% block content %}
     <h1>Location rosters</h1>
+    <p>
+        <a class="btn btn-secondary"
+           href="{% url 'enrichment:location-rosters-export' %}?date={{ week_of }}">Export to Excel</a>
+    </p>
 
     {% for slot, options, unassigned in by_option %}
         <h2 id="by-option-{{ slot.id }}">{{ slot.date }}</h2>

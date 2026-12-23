@@ -19,6 +19,11 @@ urlpatterns = [
         views.LocationRostersView.as_view(),
         name="location-rosters",
     ),
+    path(
+        "reports/locations/export/",
+        views.LocationRostersExportView.as_view(),
+        name="location-rosters-export",
+    ),
     # The one weekly report was split in two
     path(
         "reports/weekly/",
