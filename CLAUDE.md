@@ -14,19 +14,21 @@ Enrichment management for Rectory School (Django 5.2, Python 3.14). This reposit
 
 ## Commands
 
-Python dependencies are managed with `uv`. Third-party front-end libraries are committed under `static/vendor/`, each with a README saying how to update it.
+Development runs in Docker (`compose.yaml`), so run commands in the `web` service, not on the host. A host `uv run pytest` uses SQLite, and doesn't get the settings that Compose provides. Third-party front-end libraries are committed under `static/vendor/`, each with a README saying how to update it.
 
 ```sh
-uv sync                          # includes dev dependencies
+docker compose up --build  # the site, on http://localhost:8000 (WEB_PORT to change it)
 
-uv run python manage.py migrate  # SQLite (db.sqlite3) unless DATABASE_URL is set
-uv run python manage.py createsuperuser
-DEBUG=true uv run python manage.py runserver
-uv run python manage.py tick    # the hourly email job: due report emails, mail sending
-uv run python manage.py sis_sync # hourly in production; needs the BLACKBAUD_* settings
+docker compose run --rm web <command>  # anything else, whether or not the site is up
+docker compose run --rm web python manage.py createsuperuser
+docker compose run --rm web python manage.py tick      # the hourly email job: due report emails, mail sending
+docker compose run --rm web python manage.py sis_sync  # hourly in production; needs the BLACKBAUD_* settings
+docker compose down  # stop everything; -v also deletes the database
 ```
 
-These are the PR checks, along with a Docker image build:
+Dependencies are managed with `uv`, including dev dependencies. After changing them, run `docker compose build`.
+
+These are the PR checks, along with a Docker image build. Prefix each with `docker compose run --rm web`:
 
 ```sh
 uv run ruff format --check .
@@ -37,13 +39,13 @@ uv run python manage.py makemigrations --dry-run --check
 uv run pytest
 ```
 
-CI runs the tests on Postgres, which production uses. Locally they use SQLite unless `DATABASE_URL` is set.
+CI and Compose both run the tests on Postgres, which production uses.
 
-A single test: `uv run pytest enrichment/test_signups.py::test_facilitator_skips_unavailable_signup`. `-k <expr>` also works.
+A single test: `docker compose run --rm web uv run pytest enrichment/test_signups.py::test_facilitator_skips_unavailable_signup`. `-k <expr>` also works.
 
 `mypy` requires annotations everywhere but tests and migrations. A new test module has to be added to the list of them in `pyproject.toml`, or mypy asks for annotations in it too. Keep `django-stubs` on the same minor version as Django.
 
-Settings come from environment variables or a `.env` file (see `core/settings.py`). Locally, email is written to `scratch/emails/`, and login is native username and password when `GOOGLE_OAUTH_CLIENT_ID` is unset.
+Settings come only from environment variables (see `core/settings.py`). Compose sets them, filling some in from the shell or a `.env` file that the application itself never reads; add a new setting to `compose.yaml` if it is needed locally. Locally, email is written to `scratch/emails/`, and login is native username and password when `GOOGLE_OAUTH_CLIENT_ID` is unset.
 
 Other management commands: `make_sample_emails` (renders every enrichment email, then rolls back its sample data), `show_permissions`.
 

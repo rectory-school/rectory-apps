@@ -1,0 +1,55 @@
+# Local development only. Production is described by .do/app.yaml.
+#
+# The app is configured only by the environment set here. Compose fills in the
+# ${...} values from your shell, or from a .env file next to this one.
+services:
+  db:
+    # Keep this on the same major version as production
+    image: postgres:18
+    environment:
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - db:/var/lib/postgresql
+    healthcheck:
+      # Over TCP, which the temporary server that sets up a new volume ignores
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+
+  web:
+    build:
+      context: .
+      target: dev
+    command: sh -c "python manage.py migrate && exec python manage.py runserver 0.0.0.0:8000"
+    init: true
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8000}:8000"
+    volumes:
+      - .:/app
+    environment:
+      DEBUG: "true"
+      DATABASE_URL: postgres://postgres:postgres@db:5432/postgres
+      # Not a secret. It only keeps you logged in when the server reloads.
+      SECRET_KEY: ${SECRET_KEY:-local-development-only}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      EMAIL_BASE_URL: ${EMAIL_BASE_URL:-http://localhost:${WEB_PORT:-8000}}
+      CSRF_TRUSTED_ORIGINS: ${CSRF_TRUSTED_ORIGINS:-http://localhost:${WEB_PORT:-8000},http://127.0.0.1:${WEB_PORT:-8000}}
+      # Email is written to scratch/emails/
+      EMAIL_BACKEND: ${EMAIL_BACKEND:-django.core.mail.backends.filebased.EmailBackend}
+      MAILGUN_API_KEY: ${MAILGUN_API_KEY:-}
+      MAILGUN_SENDER_DOMAIN: ${MAILGUN_SENDER_DOMAIN:-}
+      # Login is by username and password when there is no client ID
+      GOOGLE_OAUTH_CLIENT_ID: ${GOOGLE_OAUTH_CLIENT_ID:-}
+      GOOGLE_HOSTED_DOMAINS: ${GOOGLE_HOSTED_DOMAINS:-}
+      # Needed by sis_sync
+      BLACKBAUD_TOKEN_URL: ${BLACKBAUD_TOKEN_URL:-}
+      BLACKBAUD_API_BASE: ${BLACKBAUD_API_BASE:-}
+      BLACKBAUD_OAUTH_KEY: ${BLACKBAUD_OAUTH_KEY:-}
+      BLACKBAUD_OAUTH_SECRET: ${BLACKBAUD_OAUTH_SECRET:-}
+
+volumes:
+  db:

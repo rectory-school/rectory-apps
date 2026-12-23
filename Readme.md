@@ -2,6 +2,33 @@
 
 This is the open-source copy of the Rectory School enrichment system.
 
+## Local development
+
+Development runs in Docker, from [`compose.yaml`](compose.yaml): the app, with your source mounted into it, and a Postgres database.
+
+```sh
+docker compose up --build
+docker compose exec web python manage.py createsuperuser  # while it is up
+```
+
+The site is at http://localhost:8000. Migrations are applied each time the `web` service starts.
+
+The application only reads environment variables, which `compose.yaml` sets. To change one that it takes from your environment, such as the Blackbaud credentials, set it in your shell or in a `.env` file at the root of the repository. Only Compose reads that file. A variable that `compose.yaml` doesn't list is not passed to the app.
+
+Anything else runs in a new container, whether or not the site is up:
+
+```sh
+docker compose run --rm web python manage.py tick      # the hourly email job: due report emails, mail sending
+docker compose run --rm web python manage.py sis_sync  # needs the BLACKBAUD_* variables
+docker compose run --rm web uv run pytest
+```
+
+Nothing runs `tick` or `sis_sync` on a schedule locally. Email is written to `scratch/emails/`.
+
+- After changing dependencies, rebuild with `docker compose build`.
+- `docker compose down` stops everything, and `docker compose down -v` also deletes the database.
+- Each git worktree has its own containers and database. To have a second site up at the same time, give it another port: `WEB_PORT=8001 docker compose up`. Delete a worktree's database with `docker compose down -v` before removing the worktree.
+
 ## Deployment
 
 Production runs on DigitalOcean App Platform, from a Docker image built with the [`Dockerfile`](Dockerfile). The image serves the app with gunicorn over WSGI (`core.wsgi`).
