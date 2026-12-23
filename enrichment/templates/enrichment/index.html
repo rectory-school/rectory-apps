@@ -31,23 +31,19 @@
                 {% if is_advisor %}
                     <li class="card">
                         <a href="{% url 'enrichment:assign' %}">My advisees</a>
-                        <p>Choose where your own advisees go</p>
                         {% include "enrichment/partial/unassigned_count.html" with count=own_unassigned_count %}
                     </li>
                 {% endif %}
                 {% if perms.enrichment.assign_all_advisees %}
                     <li class="card">
                         <a href="{% url 'enrichment:assign-unassigned' %}">Unassigned advisees</a>
-                        <p>Every student must be assigned</p>
                         {% include "enrichment/partial/unassigned_count.html" with count=unassigned_count %}
                     </li>
                     <li class="card">
                         <a href="{% url 'enrichment:assign-all' %}">All advisees</a>
-                        <p>See and change every assignment</p>
                     </li>
                     <li class="card">
                         <a href="{% url 'enrichment:assign-bulk' %}">Bulk assign</a>
-                        <p>Put many students in one option</p>
                     </li>
                 {% endif %}
             </ul>
@@ -59,12 +55,10 @@
                 {% if perms.enrichment.assign_all_advisees %}
                     <li class="card">
                         <a href="{% url 'enrichment:advisee-list' %}">By student</a>
-                        <p>One student's coming weeks</p>
                     </li>
                 {% endif %}
                 <li class="card">
                     <a href="{% url 'enrichment:advisor-list' %}">By advisor</a>
-                    <p>One advisor's group</p>
                 </li>
             </ul>
         {% endif %}
@@ -74,7 +68,6 @@
             <ul class="cards">
                 <li class="card">
                     <a href="{% url 'enrichment:weekly-report' %}">Weekly assignments</a>
-                    <p>Who is going where</p>
                 </li>
             </ul>
         {% endif %}
