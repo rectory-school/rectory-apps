@@ -21,6 +21,13 @@ def native_login(settings, monkeypatch):
     settings.GOOGLE_OAUTH_CLIENT_ID = None
 
 
+@pytest.fixture(autouse=True)
+def no_telemetry(monkeypatch):
+    """Keep tests from sending telemetry to wherever the environment points"""
+
+    monkeypatch.delenv("OTEL_EXPORTER_OTLP_ENDPOINT", raising=False)
+
+
 @contextmanager
 def static_files_context():
     static_root = tempfile.mkdtemp(prefix="test_static")

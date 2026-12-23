@@ -17,7 +17,7 @@ Enrichment management for Rectory School (Django 5.2, Python 3.14). This reposit
 Development runs in Docker (`compose.yaml`), so run commands in the `web` service, not on the host. A host `uv run pytest` uses SQLite, and doesn't get the settings that Compose provides. Third-party front-end libraries are committed under `static/vendor/`, each with a README saying how to update it.
 
 ```sh
-docker compose up --build  # the site, on http://localhost:8000 (WEB_PORT to change it)
+docker compose up --build  # the site on http://localhost:8000, traces on http://localhost:18898 (WEB_PORT, ASPIRE_PORT)
 
 docker compose run --rm web <command>  # anything else, whether or not the site is up
 docker compose run --rm web python manage.py createsuperuser
@@ -46,6 +46,14 @@ A single test: `docker compose run --rm web uv run pytest enrichment/test_signup
 `mypy` requires annotations everywhere but tests and migrations. A new test module has to be added to the list of them in `pyproject.toml`, or mypy asks for annotations in it too. Keep `django-stubs` on the same minor version as Django.
 
 Settings come only from environment variables (see `core/settings.py`). Compose sets them, filling some in from the shell or a `.env` file that the application itself never reads; add a new setting to `compose.yaml` if it is needed locally. Locally, email is written to `scratch/emails/`, and login is native username and password when `GOOGLE_OAUTH_CLIENT_ID` is unset.
+
+To see what a request or job did, query the local Aspire dashboard, which holds the traces and logs from the running stack:
+
+```sh
+curl 'http://localhost:18898/api/telemetry/traces?limit=5'  # also hasError=true
+curl 'http://localhost:18898/api/telemetry/traces/<trace id>'
+curl 'http://localhost:18898/api/telemetry/logs?limit=50'
+```
 
 Other management commands: `make_sample_emails` (renders every enrichment email, then rolls back its sample data), `show_permissions`.
 

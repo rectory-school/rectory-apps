@@ -155,34 +155,32 @@ MIDDLEWARE = [
     "simple_history.middleware.HistoryRequestMiddleware",
 ]
 
-if DEBUG:
-    # Inject the debug toolbar
-    security_index = MIDDLEWARE.index("django.middleware.security.SecurityMiddleware")
-    MIDDLEWARE.insert(
-        security_index + 1, "debug_toolbar.middleware.DebugToolbarMiddleware"
-    )
-    INSTALLED_APPS.append("debug_toolbar.apps.DebugToolbarConfig")
-    # In a container, requests don't come from INTERNAL_IPS
-    DEBUG_TOOLBAR_CONFIG = {
-        "SHOW_TOOLBAR_CALLBACK": "debug_toolbar.middleware.show_toolbar_with_docker"
-    }
-
-
 ROOT_URLCONF = "core.urls"
+
+TEMPLATE_OPTIONS: dict[str, object] = {
+    "context_processors": [
+        "django.template.context_processors.debug",
+        "django.template.context_processors.request",
+        "django.contrib.auth.context_processors.auth",
+        "django.contrib.messages.context_processors.messages",
+    ],
+}
+
+# Django caches templates, and only runserver clears the cache when one changes,
+# so local development, under gunicorn, loads them without it
+if DEBUG:
+    TEMPLATE_OPTIONS["loaders"] = [
+        "django.template.loaders.filesystem.Loader",
+        "django.template.loaders.app_directories.Loader",
+    ]
 
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
         "DIRS": [BASE_DIR / "templates"],
-        "APP_DIRS": True,
-        "OPTIONS": {
-            "context_processors": [
-                "django.template.context_processors.debug",
-                "django.template.context_processors.request",
-                "django.contrib.auth.context_processors.auth",
-                "django.contrib.messages.context_processors.messages",
-            ],
-        },
+        # Django doesn't allow this along with "loaders"
+        "APP_DIRS": not DEBUG,
+        "OPTIONS": TEMPLATE_OPTIONS,
     },
 ]
 
@@ -241,11 +239,6 @@ MEDIA_URL = env.str("MEDIA_URL", "/media/")
 
 STATIC_ROOT = BASE_DIR / "scratch" / "static"
 STATICFILES_DIRS = [BASE_DIR / "static"]
-
-INTERNAL_IPS = [
-    "127.0.0.1",
-    "[::1]",
-]
 
 LOGIN_REDIRECT_URL = "/"
 

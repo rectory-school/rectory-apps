@@ -4,14 +4,14 @@ This is the open-source copy of the Rectory School enrichment system.
 
 ## Local development
 
-Development runs in Docker, from [`compose.yaml`](compose.yaml): the app, with your source mounted into it, and a Postgres database.
+Development runs in Docker, from [`compose.yaml`](compose.yaml): the app, with your source mounted into it, a Postgres database, and an [Aspire dashboard](https://aspire.dev/dashboard/standalone/) for telemetry.
 
 ```sh
 docker compose up --build
 docker compose exec web python manage.py createsuperuser  # while it is up
 ```
 
-The site is at http://localhost:8000. Migrations are applied each time the `web` service starts.
+The site is at http://localhost:8000. Migrations are applied each time the `web` service starts. It runs gunicorn, as production does, and reloads when you change the code.
 
 The application only reads environment variables, which `compose.yaml` sets. To change one that it takes from your environment, such as the Blackbaud credentials, set it in your shell or in a `.env` file at the root of the repository. Only Compose reads that file. A variable that `compose.yaml` doesn't list is not passed to the app.
 
@@ -25,9 +25,24 @@ docker compose run --rm web uv run pytest
 
 Nothing runs `tick` or `sis_sync` on a schedule locally. Email is written to `scratch/emails/`.
 
+### Traces and logs
+
+The app is instrumented as it is in production, and sends to the Aspire dashboard at http://localhost:18898, which needs no login. Anything it holds is lost when it stops. `tick` and `sis_sync` report to it too, while it is running; without it they log export errors and take a few seconds longer to exit.
+
+Its HTTP API returns the same data as JSON, which suits scripts and coding agents:
+
+```sh
+curl 'http://localhost:18898/api/telemetry/traces?limit=5'
+curl 'http://localhost:18898/api/telemetry/traces?hasError=true'
+curl 'http://localhost:18898/api/telemetry/traces/<trace id>'
+curl 'http://localhost:18898/api/telemetry/logs?limit=50'
+```
+
+Logs also go to `docker compose logs web`. Set `LOG_FORMAT=json` for one JSON object per line, or `OTEL_SDK_DISABLED=true` to turn telemetry off.
+
 - After changing dependencies, rebuild with `docker compose build`.
 - `docker compose down` stops everything, and `docker compose down -v` also deletes the database.
-- Each git worktree has its own containers and database. To have a second site up at the same time, give it another port: `WEB_PORT=8001 docker compose up`. Delete a worktree's database with `docker compose down -v` before removing the worktree.
+- Each git worktree has its own containers and database. To have a second site up at the same time, give it other ports: `WEB_PORT=8001 ASPIRE_PORT=18899 docker compose up`. Delete a worktree's database with `docker compose down -v` before removing the worktree.
 
 ## Deployment
 
@@ -73,7 +88,7 @@ Production sends traces, metrics and logs to [Dash0](https://www.dash0.com/) usi
 
 | Variable | Value in production |
 | --- | --- |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | The Dash0 ingress for our region. Telemetry is off when this is unset, as it is locally. |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | The Dash0 ingress for our region. Telemetry is off when this is unset. |
 | `OTEL_EXPORTER_OTLP_HEADERS` | The Dash0 token, from the `DASH0_TOKEN` GitHub secret, and the dataset |
 | `OTEL_SERVICE_NAME` | `rectory-apps` |
 | `OTEL_RESOURCE_ATTRIBUTES` | The environment name, and the version, which is the release's tag |
@@ -87,7 +102,7 @@ Beyond what the OpenTelemetry libraries record, [`core/instrumentation.py`](core
 
 Each process also reports its memory, CPU, thread and garbage collection metrics.
 
-Set `OTEL_SDK_DISABLED=true` to turn telemetry off. `runserver` is not instrumented; to try it locally, set the endpoint and run gunicorn.
+Set `OTEL_SDK_DISABLED=true` to turn telemetry off. `runserver` is not instrumented, so local development [runs gunicorn](#traces-and-logs).
 
 ### Secrets
 
