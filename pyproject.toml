@@ -105,7 +105,32 @@ dev = [
     "django-stubs[compatible-mypy]~=5.2.9",
     "types-requests>=2.32.4",
     "types-gunicorn>=27.0.1.20261220",
+    "deptry>=0.25.1",
 ]
+
+[tool.deptry]
+# Tests run only where dev dependencies are installed
+extend_exclude = [
+    '(.*/)?conftest\.py$',
+    '(.*/)?test_[^/]*\.py$',
+    '(.*/)?([^/]*_)?tests\.py$',
+    'core/pytest_step_summary\.py$',
+]
+
+[tool.deptry.per_rule_ignores]
+# Used without being imported: Django loads these from settings and templates,
+# and psycopg as its PostgreSQL driver
+DEP002 = [
+    "django-admin-sortable2",
+    "django-anymail",
+    "django-bootstrap-breadcrumbs",
+    "django-bootstrap4",
+    "django-lb-health-check",
+    "psycopg",
+    "whitenoise",
+]
+# Only imported when DEBUG is on, which it isn't in production
+DEP004 = ["debug_toolbar"]
 
 [tool.ruff]
 line-length = 88

@@ -33,6 +33,7 @@ These are the PR checks, along with a Docker image build:
 uv run ruff format --check .
 uv run ruff check .
 uv run mypy
+uv run deptry .
 uv run python manage.py makemigrations --dry-run --check
 uv run pytest
 ```
