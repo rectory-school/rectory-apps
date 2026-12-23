@@ -20,11 +20,11 @@
         </div>
     {% endif %}
 
-    {% if not is_advisor and not has_menu_permission %}
-        <p>You don't have any advisees. If you should, please contact the Technology Department.</p>
-    {% endif %}
-
     <div class="menu">
+        {% if not is_advisor and not has_menu_permission %}
+            <p>You don't have any advisees. If you should, please contact the Technology Department.</p>
+        {% endif %}
+
         {% if is_advisor or perms.enrichment.assign_all_advisees %}
             <h2>Assign students</h2>
             <ul class="cards">
