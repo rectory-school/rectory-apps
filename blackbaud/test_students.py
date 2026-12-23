@@ -311,3 +311,38 @@ def test_student_and_teacher_have_to_overlap():
         (student, first): set(),
         (student, last): set(),
     }
+
+
+@pytest.mark.django_db
+def test_inactive_enrollments_are_ignored():
+    """An enrollment that has gone from the SIS keeps its original end date"""
+
+    school = School.objects.create(sis_id=uuid4().hex, name="School", active=True)
+    course = Course.objects.create(sis_id=uuid4().hex, title="Math", active=True)
+    student = Student.objects.create(sis_id=uuid4().hex, active=True)
+    day = date(2022, 3, 1)
+
+    def enroll(student_active: bool, teacher_active: bool) -> Teacher:
+        section = Class.objects.create(
+            sis_id=uuid4().hex, course=course, school=school, active=True
+        )
+        teacher = Teacher.objects.create(sis_id=uuid4().hex, active=True)
+        common = {
+            "section": section,
+            "school": school,
+            "begin_date": date(2022, 1, 1),
+            "end_date": date(2022, 6, 1),
+        }
+        StudentEnrollment.objects.create(
+            sis_id=uuid4().hex, student=student, active=student_active, **common
+        )
+        TeacherEnrollment.objects.create(
+            sis_id=uuid4().hex, teacher=teacher, active=teacher_active, **common
+        )
+        return teacher
+
+    current = enroll(student_active=True, teacher_active=True)
+    enroll(student_active=False, teacher_active=True)
+    enroll(student_active=True, teacher_active=False)
+
+    assert teachers_for_students([student], {day}) == {(student, day): {current}}
