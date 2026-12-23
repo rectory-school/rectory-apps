@@ -4,7 +4,7 @@ from collections.abc import Iterable
 from datetime import date
 from typing import NamedTuple
 
-from django.db.models import QuerySet
+from django.db.models import Prefetch, QuerySet
 from django.utils import timezone
 
 from blackbaud.models import (
@@ -53,15 +53,23 @@ def get_advisees(
     if not as_of:
         as_of = timezone.now().date()
 
-    advisory_sections = get_advisory_sections().prefetch_related(
-        "students",
-        "teachers",
-        "student_enrollments",
-        "teacher_enrollments",
-        "student_enrollments__student",
-        "teacher_enrollments__teacher",
-    )
+    # Enrollment history builds up over the years, so only load what is current
+    current = {"begin_date__lte": as_of, "end_date__gte": as_of, "active": True}
 
+    advisory_sections = get_advisory_sections().prefetch_related(
+        Prefetch(
+            "student_enrollments",
+            queryset=StudentEnrollment.objects.filter(**current).select_related(
+                "student"
+            ),
+        ),
+        Prefetch(
+            "teacher_enrollments",
+            queryset=TeacherEnrollment.objects.filter(**current).select_related(
+                "teacher"
+            ),
+        ),
+    )
     school_students = Student.objects.filter(schools__in=get_advisory_schools())
     advisory_sections = advisory_sections.filter(students__in=school_students)
 
@@ -73,28 +81,20 @@ def get_advisees(
 
     pairs: set[AdviseePair] = set()
 
-    for section in advisory_sections:
+    # The filters above join to students and teachers, which repeats sections
+    for section in advisory_sections.distinct():
         for teacher_enrollment in section.teacher_enrollments.all():
             assert isinstance(teacher_enrollment, TeacherEnrollment)
-            if (
-                teacher_enrollment.begin_date <= as_of
-                and as_of <= teacher_enrollment.end_date
-                and teacher_enrollment.active
-            ):
-                for student_enrollment in section.student_enrollments.all():
-                    assert isinstance(student_enrollment, StudentEnrollment)
 
-                    if (
-                        student_enrollment.begin_date <= as_of
-                        and as_of <= student_enrollment.end_date
-                        and student_enrollment.active
-                    ):
-                        pairs.add(
-                            AdviseePair(
-                                teacher=teacher_enrollment.teacher,
-                                student=student_enrollment.student,
-                            )
-                        )
+            for student_enrollment in section.student_enrollments.all():
+                assert isinstance(student_enrollment, StudentEnrollment)
+
+                pairs.add(
+                    AdviseePair(
+                        teacher=teacher_enrollment.teacher,
+                        student=student_enrollment.student,
+                    )
+                )
 
     return pairs
 
