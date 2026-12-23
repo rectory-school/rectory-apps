@@ -19,8 +19,15 @@ def teachers_for_students(
     """Get the teachers that a relevant to a collection
     of students for a set of given dates"""
 
+    if not dates:
+        return {}
+
+    # Enrollment history builds up over the years, so only load what can apply to
+    # one of the dates. The exact dates are checked below.
+    in_range = {"begin_date__lte": max(dates), "end_date__gte": min(dates)}
+
     student_enrollments: Iterable[StudentEnrollment] = StudentEnrollment.objects.filter(
-        student__in=students
+        student__in=students, **in_range
     )
     students_by_id: dict[int, Student] = {obj.pk: obj for obj in students}
 
@@ -32,13 +39,11 @@ def teachers_for_students(
     )
 
     teacher_enrollments: Iterable[TeacherEnrollment] = TeacherEnrollment.objects.filter(
-        section_id__in=relevant_class_ids
+        section_id__in=relevant_class_ids, **in_range
     )
-    teachers: Iterable[Teacher] = Teacher.objects.filter(
-        enrollments__in=teacher_enrollments
+    teachers_by_id = Teacher.objects.in_bulk(
+        {e.teacher_id for e in teacher_enrollments}
     )
-
-    teachers_by_id = {obj.pk: obj for obj in teachers}
 
     teacher_enrollments_by_section_id: defaultdict[int, set[TeacherEnrollment]] = (
         defaultdict(set)
