@@ -27,9 +27,11 @@ def teachers_for_students(
     # assignment page.
     rows = StudentEnrollment.objects.filter(
         student__in=students_by_id.keys(),
+        active=True,
         begin_date__lte=high,
         end_date__gte=low,
         section__course__preferred_teacher_exclusion__isnull=True,
+        section__teacher_enrollments__active=True,
         section__teacher_enrollments__begin_date__lte=high,
         section__teacher_enrollments__end_date__gte=low,
     ).values_list(
