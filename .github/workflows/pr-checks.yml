@@ -30,7 +30,7 @@ jobs:
           python-version: "3.14"
       - uses: astral-sh/setup-uv@v10.0.1
         with:
-          version: "0.12.5"
+          version: "0.14.0"
       # Each check runs even if an earlier one failed, so one push shows them all
       - name: Check formatting
         if: ${{ !cancelled() }}
