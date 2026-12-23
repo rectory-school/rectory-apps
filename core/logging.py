@@ -33,6 +33,13 @@ class InterceptHandler(logging.Handler):
     """
 
     def emit(self, record: logging.LogRecord):
+        # A bad log call is reported, rather than raised into the code that made it
+        try:
+            self._forward(record)
+        except Exception:
+            self.handleError(record)
+
+    def _forward(self, record: logging.LogRecord):
         try:
             level: str | int = logger.level(record.levelname).name
         except ValueError:
@@ -40,7 +47,8 @@ class InterceptHandler(logging.Handler):
 
         # Skip the logging module's frames, so the caller is reported
         frame, depth = sys._getframe(), 0
-        while frame and (depth == 0 or frame.f_code.co_filename == logging.__file__):
+        skipped = (__file__, logging.__file__)
+        while frame and (depth == 0 or frame.f_code.co_filename in skipped):
             frame = frame.f_back
             depth += 1
 
@@ -74,8 +82,15 @@ def _log_uncaught(exc_type, value, traceback):
     logger.opt(exception=(exc_type, value, traceback)).critical("Uncaught exception")
 
 
-def log_level() -> str:
-    return env.str("LOG_LEVEL", default="INFO").upper()
+def log_level() -> int:
+    """LOG_LEVEL as a number, since the two libraries don't share all the names"""
+
+    name = env.str("LOG_LEVEL", default="INFO").upper()
+
+    try:
+        return logger.level({"WARN": "WARNING", "FATAL": "CRITICAL"}.get(name, name)).no
+    except ValueError:
+        raise ValueError(f"LOG_LEVEL is not a known level: {name!r}") from None
 
 
 def configure_logging():

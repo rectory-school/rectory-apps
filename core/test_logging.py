@@ -16,7 +16,7 @@ from django.test import RequestFactory
 from django.urls import reverse
 from loguru import logger
 
-from core.logging import configure_logging
+from core.logging import InterceptHandler, configure_logging
 from core.middleware import LogContextMiddleware
 
 
@@ -83,6 +83,39 @@ def test_log_level(configure, capsys):
     logger.warning("loud")
 
     assert [r["message"] for r in _records(capsys.readouterr().out)] == ["loud"]
+
+
+@pytest.mark.parametrize("level", ["trace", "SUCCESS", "WARN", "FATAL"])
+def test_app_starts_with_either_librarys_level_names(tmp_path, level):
+    result = subprocess.run(
+        [sys.executable, "manage.py", "check"],
+        cwd=settings.BASE_DIR,
+        env={**_environment(tmp_path), "LOG_LEVEL": level},
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_unknown_level(configure):
+    with pytest.raises(ValueError, match="LOG_LEVEL"):
+        configure(LOG_LEVEL="loud")
+
+
+def test_bad_log_call_is_reported_not_raised(configure, capsys):
+    configure()
+    # Handled directly, as pytest's own log handler raises on a bad record
+    record = logging.LogRecord(
+        "library", logging.WARNING, __file__, 1, "retry %d", ("abc",), None
+    )
+
+    InterceptHandler().handle(record)
+
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "--- Logging error ---" in captured.err
 
 
 def test_unknown_format(configure):
