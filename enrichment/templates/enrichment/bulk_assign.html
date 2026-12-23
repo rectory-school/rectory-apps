@@ -1,13 +1,13 @@
 {% extends "enrichment/base.html" %}
 
-{% load django_bootstrap_breadcrumbs static %}
+{% load static %}
 
 {% block title %}Bulk assign{% endblock %}
 
 {% block breadcrumbs %}
     {{ block.super }}
 
-    {% breadcrumb "Bulk assign" "enrichment:assign-bulk" %}
+    <li aria-current="page">Bulk assign</li>
 {% endblock %}
 
 {% block headextra %}

@@ -1,8 +1,4 @@
-{% load static django_bootstrap_breadcrumbs %}
-{% block breadcrumbs %}
-      {% clear_breadcrumbs %}
-      {% breadcrumb "Home" 'home' %}
-{% endblock breadcrumbs %}
+{% load static %}
 <!DOCTYPE html>
 <html lang="en">
       <head>
@@ -51,7 +47,13 @@
                   <div class="alert alert-warning">You are working on behalf of {{ request.user }}</div>
             {% endif %}
             <main>
-                  {% render_breadcrumbs "breadcrumbs.html" %}
+                  <nav aria-label="breadcrumb">
+                        <ol class="breadcrumb">
+                              {% block breadcrumbs %}
+                                    <li><a href="{% url 'home' %}">Home</a></li>
+                              {% endblock breadcrumbs %}
+                        </ol>
+                  </nav>
                   {% for message in messages %}
                         <div class="alert alert-{{ message.level_tag }}" role="alert">{{ message }}</div>
                   {% endfor %}

@@ -1,12 +1,11 @@
 {% extends "blackbaud/base.html" %}
-{% load django_bootstrap_breadcrumbs %}
 
 {% block title%}Advisee Report{% endblock %}
 
 {% block breadcrumbs %}
     {{ block.super }}
 
-    {% breadcrumb "Advisee Report" 'blackbaud:report-advisors' %}
+    <li aria-current="page">Advisee Report</li>
 {% endblock %}
 
 {% block content %}

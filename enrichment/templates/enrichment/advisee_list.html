@@ -1,13 +1,11 @@
 {% extends "enrichment/base.html" %}
 
-{% load django_bootstrap_breadcrumbs %}
-
 {% block title %}Students{% endblock %}
 
 {% block breadcrumbs %}
     {{ block.super }}
 
-    {% breadcrumb "Student List" "enrichment:student-list" %}
+    <li aria-current="page">Student List</li>
 {% endblock %}
 
 {% block content %}

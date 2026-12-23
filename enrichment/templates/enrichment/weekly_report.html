@@ -1,13 +1,11 @@
 {% extends "enrichment/base.html" %}
 
-{% load django_bootstrap_breadcrumbs %}
-
 {% block title %}Enrichment Signups{% endblock %}
 
 {% block breadcrumbs %}
     {{ block.super }}
 
-    {% breadcrumb "Weekly Report" "enrichment:weekly-report" %}
+    <li aria-current="page">Weekly Report</li>
 {% endblock %}
 
 {% block content %}
