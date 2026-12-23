@@ -501,3 +501,33 @@ def test_breadcrumbs_escape_names(data, client, superuser):
 
     assert "<b>Jimmy" not in content
     assert '<li aria-current="page">&lt;b&gt;Jimmy' in content
+
+
+@pytest.mark.parametrize(
+    "honorific,override,expected",
+    [
+        ("", "", "Pat Smith"),
+        ("Dr", "", "Dr. Smith"),
+        ("Dr.", "", "Dr. Smith"),
+        ("Miss", "", "Miss Smith"),
+        ("Dr", "Coach Pat", "Coach Pat"),
+    ],
+)
+def test_weekly_report_uses_formal_name(
+    data, client, superuser, static_files, honorific, override, expected
+):
+    teacher = data.option.teacher
+    teacher.given_name = "Pat"
+    teacher.family_name = "Smith"
+    teacher.honorific = honorific
+    teacher.formal_name_override = override
+    teacher.save()
+    _sign_up(data, data.first_slot)
+    client.force_login(superuser)
+
+    content = client.get(
+        reverse("enrichment:weekly-report"),
+        {"date": data.first_slot.date.isoformat()},
+    ).content.decode()
+
+    assert f"{expected} in Library" in content
