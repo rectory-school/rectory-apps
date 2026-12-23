@@ -28,21 +28,14 @@ OptionID = NewType("OptionID", int)
 
 class GridTeacher(NamedTuple):
     id: TeacherID
-    honorific: str
     last_name: str
     first_name: str
+    formal_name: str
     email: str
 
     @property
     def jsonable(self) -> dict:
         return {f: getattr(self, f) for f in self._fields}
-
-    @property
-    def formal_name(self) -> str:
-        if self.honorific:
-            return f"{self.honorific}. {self.last_name}"
-
-        return self.name
 
     @property
     def name(self) -> str:
@@ -631,6 +624,6 @@ def _teacher_to_grid(obj: Teacher) -> GridTeacher:
         id=TeacherID(obj.pk),
         last_name=obj.family_name,
         first_name=obj.given_name,
-        honorific=obj.honorific,
+        formal_name=obj.formal_name,
         email=obj.email,
     )

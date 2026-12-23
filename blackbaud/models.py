@@ -4,6 +4,9 @@ from django.utils.translation import gettext as _
 from simple_history.models import HistoricalRecords
 from solo.models import SingletonModel
 
+# Written with a period, however they were entered
+ABBREVIATED_HONORIFICS = {"mr", "mrs", "ms", "mx", "dr", "prof", "rev", "fr"}
+
 
 class SyncConfig(SingletonModel):
     """Sync config for connecting with BlackBaud"""
@@ -68,7 +71,11 @@ class Teacher(SISModel):
             return self.formal_name_override
 
         if self.honorific:
-            return f"{self.honorific} {self.family_name}"
+            honorific = self.honorific
+            if honorific.lower() in ABBREVIATED_HONORIFICS:
+                honorific += "."
+
+            return f"{honorific} {self.family_name}"
 
         return self.full_name
 
