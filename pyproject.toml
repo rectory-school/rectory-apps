@@ -34,6 +34,7 @@ dependencies = [
     "opentelemetry-instrumentation-psycopg>=0.67b2",
     "opentelemetry-instrumentation-requests>=0.67b2",
     "django-stubs-ext~=5.2.9",
+    "opentelemetry-instrumentation-system-metrics>=0.67b2",
 ]
 
 [tool.django-stubs]

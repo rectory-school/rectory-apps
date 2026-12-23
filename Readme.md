@@ -49,6 +49,14 @@ Production sends traces, metrics and logs to [Dash0](https://www.dash0.com/) usi
 | `OTEL_SERVICE_NAME` | `rectory-apps` |
 | `OTEL_RESOURCE_ATTRIBUTES` | The environment name, and the version, which is the release's tag |
 
+Beyond what the OpenTelemetry libraries record, [`core/instrumentation.py`](core/instrumentation.py) adds what helps explain time spent outside the database:
+
+- a `template.render` span around each template response (not around `render()` or `render_to_string()`)
+- `app.cpu_time_ms` on each request span. Far less than the duration means the request was waiting, or waiting for a CPU.
+- `code.file.path`, `code.line.number` and `code.function.name` on each query and outgoing request made by our own code
+
+Each process also reports its memory, CPU, thread and garbage collection metrics.
+
 Set `OTEL_SDK_DISABLED=true` to turn telemetry off. `runserver` is not instrumented; to try it locally, set the endpoint and run gunicorn.
 
 ### Secrets
