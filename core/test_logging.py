@@ -15,7 +15,6 @@ from django.contrib.auth.models import AnonymousUser
 from django.contrib.sessions.backends.db import SessionStore
 from django.http import HttpResponse
 from django.test import RequestFactory
-from django.urls import reverse
 from loguru import logger
 
 from core.logging import InterceptHandler, configure_logging
@@ -200,19 +199,6 @@ def test_access_log(configure, capsys, client, superuser):
     assert extra["view"] == "accounts:login"
     assert extra["status"] == 302
     assert extra["duration_ms"] >= 0
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize("trailing_slash", [True, False])
-def test_access_log_hides_login_codes(configure, capsys, client, trailing_slash):
-    configure()
-    path = reverse("accounts:login-email", kwargs={"code": "sensitive-code"})
-
-    client.get(path if trailing_slash else path.rstrip("/"))
-
-    [extra] = _access_records(capsys.readouterr().out)
-    assert extra["path"] == "[redacted]"
-    assert extra["view"] == "accounts:login-email"
 
 
 def _environment(tmp_path) -> dict[str, str]:

@@ -18,28 +18,17 @@
     {% else %}
         {% if user.is_authenticated %}<p>You are logged in as {{ request.user }}</p>{% endif %}
     {% endif %}
-    {% if show_google_login %}
-        <div class="row">
-            <div class="col-12">
-                <div class="g_id_signin"
-                     data-type="standard"
-                     data-shape="rectangular"
-                     data-theme="filled_blue"
-                     data-text="signin_with"
-                     data-size="large"
-                     data-logo_alignment="left"></div>
-            </div>
+    <div class="row">
+        <div class="col-12">
+            <div class="g_id_signin"
+                 data-type="standard"
+                 data-shape="rectangular"
+                 data-theme="filled_blue"
+                 data-text="signin_with"
+                 data-size="large"
+                 data-logo_alignment="left"></div>
         </div>
-    {% endif %}
-    {% if show_email_login %}
-        <div class="row">
-            <div class="col-12">
-                <a href="{% url 'accounts:login-email' %}{% if next %}?{{ redirect_field_name }}={{ next }}{% endif %}">
-                    Log in via email
-                </a>
-            </div>
-        </div>
-    {% endif %}
+    </div>
     <div class="row">
         <div class="col-12">
             <a href="{% url 'accounts:login-native' %}{% if next %}?{{ redirect_field_name }}={{ next }}{% endif %}">

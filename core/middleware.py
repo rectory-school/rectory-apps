@@ -7,8 +7,6 @@ from django.urls import Resolver404, resolve
 from loguru import logger
 from opentelemetry import trace
 
-from core import telemetry
-
 
 def _view_name(request) -> str | None:
     if request.resolver_match:
@@ -52,11 +50,7 @@ class LogContextMiddleware:
 
             logger.bind(
                 method=request.method,
-                path=(
-                    telemetry.REDACTED
-                    if telemetry.has_secret_path(request)
-                    else request.path
-                ),
+                path=request.path,
                 view=view,
                 status=response.status_code,
                 duration_ms=round(duration * 1000, 1),
