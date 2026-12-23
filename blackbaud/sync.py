@@ -486,9 +486,3 @@ def _get_transform_teacher_enrollments(
         }
 
     return inner
-
-
-def encode_token(key: str, secret: str) -> str:
-    to_encode = f"{key}:{secret}"
-    encoded = b64encode(to_encode.encode("ascii")).decode("ascii")
-    return encoded

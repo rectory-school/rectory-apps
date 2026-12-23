@@ -5,15 +5,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 
 from blackbaud.models import Teacher
-from blackbaud.sync import _reconcile_teacher_group, encode_token
-
-secret_encode_tests = [("asdf", "1234", "YXNkZjoxMjM0")]
-
-
-@pytest.mark.parametrize("key,secret,expected", secret_encode_tests)
-def test_secret_encode(key: str, secret: str, expected: str):
-    actual = encode_token(key, secret)
-    assert actual == expected
+from blackbaud.sync import _reconcile_teacher_group
 
 
 def _teacher(name: str, active: bool) -> Teacher:

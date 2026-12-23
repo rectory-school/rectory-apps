@@ -190,13 +190,6 @@ class GridRowSlot(NamedTuple):
         return [opt.id for opt in self.remaining_options]
 
     @property
-    def current_option_id(self) -> int | None:
-        if self.currently_selected:
-            return self.currently_selected.current_option.id
-
-        return None
-
-    @property
     def admin_locked(self) -> bool:
         if not self.currently_selected:
             return False

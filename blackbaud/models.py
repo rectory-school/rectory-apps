@@ -59,10 +59,6 @@ class Teacher(SISModel):
         return f"{self.given_name} {self.family_name}"
 
     @property
-    def last_name_first(self) -> str:
-        return f"{self.family_name}, {self.given_name}"
-
-    @property
     def formal_name(self) -> str:
         if self.formal_name_override:
             return self.formal_name_override

@@ -11,7 +11,6 @@ RUN python -m venv --copies /app/.venv
 RUN . /app/.venv/bin/activate && uv sync --locked --no-dev
 
 FROM python:3.14-slim-bookworm AS prod
-RUN apt-get update && apt-get install -y postgresql-client
 
 COPY --from=python-builder /app/.venv /app/.venv/
 

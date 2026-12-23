@@ -9,7 +9,6 @@ license = { text = "MIT" }
 dependencies = [
     "django~=5.2.17",
     "django-environ~=0.14.0",
-    "django-admin-sortable2~=2.3.1",
     "whitenoise~=6.12.0",
     "gunicorn~=26.1.0",
     "django-safemigrate~=6.0",
@@ -66,7 +65,6 @@ module = [
     "core.test_home",
     "core.test_logging",
     "core.test_pytest_step_summary",
-    "core.test_sample",
     "core.test_telemetry",
     "core.test_tick",
     "core.test_tracing",
@@ -120,7 +118,6 @@ extend_exclude = [
 # Used without being imported: Django loads these from settings and templates,
 # and psycopg as its PostgreSQL driver
 DEP002 = [
-    "django-admin-sortable2",
     "django-anymail",
     "django-bootstrap-breadcrumbs",
     "django-lb-health-check",
