@@ -38,7 +38,7 @@
                 {% if perms.enrichment.assign_all_advisees %}
                     <li class="card">
                         <a href="{% url 'enrichment:assign-unassigned' %}">Unassigned advisees</a>
-                        <p>Fill this week's gaps</p>
+                        <p>Every student must be assigned</p>
                         {% include "enrichment/partial/unassigned_count.html" with count=unassigned_count %}
                     </li>
                     <li class="card">
