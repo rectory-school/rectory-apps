@@ -120,7 +120,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             elems.push(currentSelectionSpan);
 
-            elem.classList.remove("saving");
+            elem.classList.remove("editing", "saving");
             elem.replaceChildren(...elems);
         }
 
@@ -169,6 +169,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 picker.destroy();
                 picker = null;
+                select.remove();
 
                 const postData = {
                     slot_id: slotId,
@@ -180,7 +181,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const spinner = icon("spinner");
                 spinner.classList.add("spin");
 
-                elem.replaceChildren(spinner);
+                elem.append(spinner);
 
                 const resp = await fetch(assignURL, {
                     method: 'POST',
@@ -207,7 +208,9 @@ document.addEventListener('DOMContentLoaded', () => {
             };
 
             const select = buildSelect(groups);
-            elem.replaceChildren(select);
+            // The current contents stay, hidden, so that the cell keeps its size
+            elem.classList.add("editing");
+            elem.append(select);
 
             // Both callbacks wait for Tom Select to finish before it is destroyed
             picker = new TomSelect(select, {
