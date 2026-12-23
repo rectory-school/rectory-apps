@@ -960,6 +960,21 @@ wheels = [
 ]
 
 [[package]]
+name = "opentelemetry-instrumentation-system-metrics"
+version = "0.67b2"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "opentelemetry-api" },
+    { name = "opentelemetry-instrumentation" },
+    { name = "opentelemetry-semantic-conventions" },
+    { name = "psutil" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/f3/74/58c53d2b8c3bf971975e306f036c75e7cb56fb08849b33413758e15e68dd/opentelemetry_instrumentation_system_metrics-0.67b2.tar.gz", hash = "sha256:13043a45a8ee13d46d007bdfc42290826abc3ab4343bc6b0445abecc9e69d5a3", size = 17218, upload-time = "2026-12-17T10:14:08.635Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/54/f0/9fa067faf91392a5c7155c86722968a6afd9d0348df11121613400409099/opentelemetry_instrumentation_system_metrics-0.67b2-py3-none-any.whl", hash = "sha256:e12039664e2ff3a1f3ba247bb1f66873ab1ebb90bac92fa4a9a46f5635560d87", size = 13915, upload-time = "2026-12-17T10:13:32.113Z" },
+]
+
+[[package]]
 name = "opentelemetry-instrumentation-wsgi"
 version = "0.67b2"
 source = { registry = "https://pypi.org/simple" }
@@ -1366,6 +1381,7 @@ dependencies = [
     { name = "opentelemetry-instrumentation-django" },
     { name = "opentelemetry-instrumentation-psycopg" },
     { name = "opentelemetry-instrumentation-requests" },
+    { name = "opentelemetry-instrumentation-system-metrics" },
     { name = "opentelemetry-sdk" },
     { name = "premailer" },
     { name = "psycopg" },
@@ -1411,6 +1427,7 @@ requires-dist = [
     { name = "opentelemetry-instrumentation-django", specifier = ">=0.67b2" },
     { name = "opentelemetry-instrumentation-psycopg", specifier = ">=0.67b2" },
     { name = "opentelemetry-instrumentation-requests", specifier = ">=0.67b2" },
+    { name = "opentelemetry-instrumentation-system-metrics", specifier = ">=0.67b2" },
     { name = "opentelemetry-sdk", specifier = ">=1.46.2" },
     { name = "premailer", specifier = ">=3.10.0,<4.0.0" },
     { name = "psycopg", specifier = ">=3.3.4" },

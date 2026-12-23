@@ -13,6 +13,9 @@ from django.conf import settings
 from opentelemetry.proto.collector.logs.v1.logs_service_pb2 import (
     ExportLogsServiceRequest,
 )
+from opentelemetry.proto.collector.metrics.v1.metrics_service_pb2 import (
+    ExportMetricsServiceRequest,
+)
 from opentelemetry.proto.collector.trace.v1.trace_service_pb2 import (
     ExportTraceServiceRequest,
 )
@@ -128,15 +131,27 @@ def test_failed_job_is_sent_before_exit(tmp_path, receiver):
 
 
 def test_web_requests(tmp_path, receiver):
-    env = _environment(tmp_path, receiver)
-    subprocess.run(
-        [sys.executable, "manage.py", "migrate"],
-        cwd=settings.BASE_DIR,
-        env={**env, "OTEL_SDK_DISABLED": "true"},
-        check=True,
-        capture_output=True,
-        timeout=120,
+    # Pages only render once static files are collected, which shouldn't be done
+    # into the working copy
+    (tmp_path / "telemetry_settings.py").write_text(
+        f"from core.settings import *\nSTATIC_ROOT = {str(tmp_path / 'static')!r}\n"
     )
+    env = {
+        **_environment(tmp_path, receiver),
+        "DJANGO_SETTINGS_MODULE": "telemetry_settings",
+        "PYTHONPATH": str(tmp_path),
+    }
+
+    for command in (["migrate"], ["collectstatic", "--noinput"]):
+        subprocess.run(
+            [sys.executable, "manage.py", *command],
+            cwd=settings.BASE_DIR,
+            env={**env, "OTEL_SDK_DISABLED": "true"},
+            check=True,
+            capture_output=True,
+            timeout=120,
+        )
+
     port = _free_port()
     url = f"http://127.0.0.1:{port}"
 
@@ -165,12 +180,33 @@ def test_web_requests(tmp_path, receiver):
                     assert time.monotonic() < deadline
                     time.sleep(0.1)
 
-            requests.get(f"{url}/accounts/login/?q=a-student", timeout=10)
+            page = requests.get(f"{url}/accounts/login/?q=a-student", timeout=10)
         finally:
             server.terminate()
             server.wait(timeout=30)
 
     assert health.status_code == 200
+    assert page.status_code == 200
+
+    [request_span] = [
+        s
+        for s in receiver.spans()
+        if _attributes(s).get("url.path") == "/accounts/login/native/"
+    ]
+    assert _attributes(request_span)["app.cpu_time_ms"] > 0
+
+    [render] = [s for s in receiver.spans() if s.name == "template.render"]
+    assert render.parent_span_id == request_span.span_id
+    assert _attributes(render)["app.rendered_bytes"] > 0
+
+    metric_names = {
+        metric.name
+        for _, _, body in filter(lambda r: r[0] == "/v1/metrics", receiver.received)
+        for resource in ExportMetricsServiceRequest.FromString(body).resource_metrics
+        for scope in resource.scope_metrics
+        for metric in scope.metrics
+    }
+    assert {"process.memory.usage", "process.cpu.time"} <= metric_names
 
     server_spans = [s for s in receiver.spans() if "url.path" in _attributes(s)]
     assert server_spans
@@ -216,3 +252,5 @@ def test_blackbaud_calls_are_traced(tmp_path, receiver):
         s for s in spans if _attributes(s).get("url.full") == f"{receiver.url}/token"
     ]
     assert call.trace_id == job.trace_id
+    assert _attributes(call)["code.file.path"].startswith("blackbaud/")
+    assert _attributes(call)["code.line.number"] > 0
