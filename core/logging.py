@@ -22,7 +22,6 @@ import logging
 import sys
 
 import environ
-from django.http import HttpRequest
 from gunicorn.glogging import Logger
 from loguru import logger
 
@@ -58,11 +57,6 @@ class InterceptHandler(logging.Handler):
             depth += 1
 
         message = record.getMessage()
-
-        # Django puts the path in messages such as "Not Found: /path"
-        request = getattr(record, "request", None)
-        if isinstance(request, HttpRequest) and telemetry.has_secret_path(request):
-            message = message.replace(request.path, telemetry.REDACTED)
 
         logger.patch(lambda r: r.update(name=record.name)).opt(
             depth=depth, exception=record.exc_info
