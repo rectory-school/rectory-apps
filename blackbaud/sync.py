@@ -11,6 +11,7 @@ import requests
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import transaction
+from django.db.models.functions import Lower
 from django.utils import timezone
 from loguru import logger
 
@@ -221,10 +222,12 @@ def _reconcile_teacher_group(
 ) -> None:
     """Make the group's members exactly the active teachers"""
 
-    sis_teachers_by_email = {obj.email: obj for obj in teachers if obj.active}
+    sis_teachers_by_email = {obj.email.lower(): obj for obj in teachers if obj.active}
     users_by_email: dict[str, User] = {
-        obj.email: obj
-        for obj in UserModel.objects.filter(email__in=sis_teachers_by_email.keys())
+        obj.email.lower(): obj
+        for obj in UserModel.objects.alias(email_lower=Lower("email")).filter(
+            email_lower__in=sis_teachers_by_email.keys()
+        )
     }
 
     # Ensure all users exist
@@ -232,7 +235,7 @@ def _reconcile_teacher_group(
 
     for email in to_add:
         users_by_email[email] = UserModel.objects.create(
-            email=email,
+            email=sis_teachers_by_email[email].email,
         )
 
     desired_group_users = {

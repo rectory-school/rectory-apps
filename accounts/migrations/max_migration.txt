@@ -1,1 +1,1 @@
-0007_replace_admin_login_with_is_staff
+0008_user_email_ci_unique

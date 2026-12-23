@@ -4,6 +4,7 @@ from typing import Any, ClassVar
 
 from django.contrib.auth.models import AbstractUser, BaseUserManager
 from django.db import models
+from django.db.models.functions import Lower
 from django.utils.translation import gettext_lazy as _
 
 
@@ -11,6 +12,11 @@ class UserManager(BaseUserManager["User"]):
     """Define a model manager for User model with no username field."""
 
     use_in_migrations = True
+
+    def get_by_natural_key(self, username: str | None) -> User:
+        """Find the user for a login, whatever case they typed their email in"""
+
+        return self.get(email__iexact=username)
 
     def _create_user(
         self, email: str, password: str | None, **extra_fields: Any
@@ -67,6 +73,18 @@ class User(AbstractUser):
     REQUIRED_FIELDS: ClassVar[list[str]] = []
 
     objects: ClassVar[UserManager] = UserManager()  # type: ignore[assignment]
+
+    # Missing from the stubs
+    class Meta(AbstractUser.Meta):  # type: ignore[name-defined]
+        constraints = [
+            models.UniqueConstraint(
+                Lower("email"),
+                name="accounts_user_email_ci_unique",
+                violation_error_message=_(
+                    "User with this Email address already exists."
+                ),
+            )
+        ]
 
     def __str__(self) -> str:
         if self.first_name and self.last_name:
