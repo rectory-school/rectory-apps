@@ -168,15 +168,16 @@ def test_access_log(configure, capsys, client, superuser):
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("suffix", ["", "extra/"])
-def test_access_log_hides_login_codes(configure, capsys, client, suffix):
+@pytest.mark.parametrize("trailing_slash", [True, False])
+def test_access_log_hides_login_codes(configure, capsys, client, trailing_slash):
     configure()
     path = reverse("accounts:login-email", kwargs={"code": "sensitive-code"})
 
-    client.get(path + suffix)
+    client.get(path if trailing_slash else path.rstrip("/"))
 
     [extra] = _access_records(capsys.readouterr().out)
-    assert extra["path"] == f"/accounts/login/email/[redacted]/{suffix}"
+    assert extra["path"] == "[redacted]"
+    assert extra["view"] == "accounts:login-email"
 
 
 def _environment(tmp_path) -> dict[str, str]:

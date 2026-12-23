@@ -70,6 +70,10 @@ A `Signup` can become invalid after the fact, when its option is later made unav
 
 There is no background worker. DigitalOcean runs two scheduled jobs, which leaves the database idle in between: `sis_sync` on the hour, and `tick` (`core/management/commands/tick.py`) at five past. `tick` turns each due `EmailConfig` into `OutgoingMessage` rows (at most once a day, at a whole hour), and sends the queue, retrying failures on later ticks until `discard_after`. Feature code should queue mail this way rather than send it directly (login links are the exception).
 
+### Logging
+
+The access log (`core/middleware.py`) records the full URL path of each request. If you add a URL with a secret in its path, add its view name to `SECRET_PATH_VIEWS` there.
+
 ### Permissions and admin
 
 Most management happens in the Django admin. `core/urls.py` monkeypatches `admin.site.has_permission` so that `accounts.admin_login` grants access as `is_staff` does, and routes admin login to the app's own login page. Custom admin actions must declare `permissions=["change"]`; add new ones to `core/test_admin_actions.py`.
