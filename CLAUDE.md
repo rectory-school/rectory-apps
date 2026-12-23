@@ -43,7 +43,7 @@ CI and Compose both run the tests on Postgres, which production uses.
 
 A single test: `docker compose run --rm web uv run pytest enrichment/test_signups.py::test_facilitator_skips_unavailable_signup`. `-k <expr>` also works.
 
-`e2e/` drives the site in a headless browser, and runs as part of `pytest`. The `screenshot` fixture saves pages to `scratch/e2e/screenshots/`, which CI uploads. A failed test leaves a Playwright trace under `scratch/e2e/`.
+`e2e/` drives the site in a headless browser, and runs as part of `pytest`. The `screenshot` fixture saves pages to `scratch/e2e/screenshots/`, which CI shows in a comment on the PR, by way of the `screenshots` branch. A failed test leaves a Playwright trace under `scratch/e2e/`.
 
 `mypy` requires annotations everywhere but tests and migrations. A new test module has to be added to the list of them in `pyproject.toml`, or mypy asks for annotations in it too. Keep `django-stubs` on the same minor version as Django.
 
