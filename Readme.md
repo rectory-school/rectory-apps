@@ -22,6 +22,7 @@ All of these run the same image:
 | --- | --- | --- |
 | `web` | Service | The Dockerfile's default (gunicorn) |
 | `background-job-runner` | Worker | `python manage.py run_jobs` |
+| `sis-sync` | Scheduled job, hourly | `python manage.py sis_sync` |
 | `safe-migrate` | Pre-deploy job | `python manage.py safemigrate` |
 | `migrate` | Post-deploy job | `python manage.py migrate` |
 

@@ -1,9 +1,5 @@
-from datetime import datetime, timedelta
-
 import django.contrib.auth.models
-from django.conf import settings
 from django.db import models
-from django.utils import timezone
 from django.utils.translation import gettext as _
 from simple_history.models import HistoricalRecords
 from solo.models import SingletonModel
@@ -12,9 +8,8 @@ from solo.models import SingletonModel
 class SyncConfig(SingletonModel):
     """Sync config for connecting with BlackBaud"""
 
-    last_sync_attempt = models.DateTimeField(null=True)
+    last_sync_time = models.DateTimeField(null=True)
     sync_enabled = models.BooleanField(default=True)
-    sync_asap = models.BooleanField(default=False, verbose_name="Sync ASAP")
     teacher_group = models.ForeignKey(
         django.contrib.auth.models.Group,
         related_name="+",
@@ -23,17 +18,6 @@ class SyncConfig(SingletonModel):
         blank=True,
         null=True,
     )
-
-    @property
-    def next_sync(self) -> datetime:
-        if not self.last_sync_attempt or self.sync_asap:
-            return timezone.now()
-
-        return self.last_sync_attempt + timedelta(seconds=settings.SIS_SYNC_INTERVAL)
-
-    @property
-    def ready_for_sync(self) -> bool:
-        return self.next_sync <= timezone.now()
 
     def __str__(self):
         return _("Blackbaud sync config")

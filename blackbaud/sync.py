@@ -4,7 +4,6 @@ import time
 import urllib.parse
 from base64 import b64encode
 from collections.abc import Callable, Iterable
-from datetime import datetime
 
 import django.contrib.auth.models
 import requests
@@ -23,15 +22,12 @@ log: BoundLogger = get_logger(__name__)
 UserModel = get_user_model()
 
 
-class SyncNotReady(Exception):
-    """The sync isn't ready to be run yet"""
-
-    def __init__(self, next_run: datetime):
-        self.next_run = next_run
-
-
 class SyncNotEnabled(Exception):
     """The sync has not been enabled"""
+
+
+class SyncAlreadyRunning(Exception):
+    """Another process is running the sync"""
 
 
 class SyncNotConfigured(Exception):
@@ -101,7 +97,12 @@ class API:
 
         headers = {"Authorization": f"Basic {encoded_key}"}
 
-        resp = requests.post(self._token_url, data=data, headers=headers)
+        resp = requests.post(
+            self._token_url,
+            data=data,
+            headers=headers,
+            timeout=settings.BLACKBAUD_TIMEOUT,
+        )
         return resp
 
     def get(self, endpoint: str):
@@ -117,7 +118,9 @@ class API:
         while expected_count is None or len(records) < expected_count:
             url = f"{self._api_base_url}{endpoint}?{urllib.parse.urlencode(params)}"
             log.debug("Getting URL", url=url)
-            resp = requests.get(url, headers=headers)
+            resp = requests.get(
+                url, headers=headers, timeout=settings.BLACKBAUD_TIMEOUT
+            )
             resp.raise_for_status()
             json_data = resp.json()
             expected_count = int(resp.headers["x-total-count"])
@@ -140,22 +143,23 @@ def auto_sync(force=False):
     # This just ensures the singleton exists
     models.SyncConfig.get_solo()
 
+    # The lock stops two syncs from running at once. Skipping it, rather than
+    # waiting, avoids syncing again as soon as the other one finishes.
     with transaction.atomic():
-        config: models.SyncConfig = models.SyncConfig.objects.select_for_update().get()
+        config: models.SyncConfig | None = models.SyncConfig.objects.select_for_update(
+            skip_locked=True
+        ).first()
 
-        if not force:
-            if not config.sync_enabled:
-                raise SyncNotEnabled()
+        if not config:
+            raise SyncAlreadyRunning()
 
-            if not config.ready_for_sync:
-                raise SyncNotReady(config.next_sync)
+        if not (force or config.sync_enabled):
+            raise SyncNotEnabled()
 
-        config.last_sync_attempt = timezone.now()
-        config.sync_asap = False
+        _sync(config)
+
+        config.last_sync_time = timezone.now()
         config.save()
-
-        with transaction.atomic():
-            _sync(config)
 
 
 def _sync(config: models.SyncConfig):
