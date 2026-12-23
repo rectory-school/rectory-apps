@@ -15,34 +15,26 @@
 
 {% block content %}
     {% include "enrichment/partial/icons.html" %}
-    <div class="row">
-        <div class="col-12">
-            <h1>{{ title }}</h1>
-        </div>
-    </div>
-    <div class="row">
-        <div class="col-12">
-            <table class="table slot-grid-table">
-                <thead>
-                    <tr>
-                        <th>Date</th>
-                        {% for student in grid.students %}
-                            <th>{{ student.name }}</th>
-                        {% endfor %}
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for row in grid.pivoted_rows %}
-                        <tr>
-                            <th>{{ row.slot.date }}</th>
-                            
-                            {% for student in row.students %}
-                                <td>{% include "enrichment/partial/slot_grid_item.html" with data=student %}</td>
-                            {% endfor %}
-                        </tr>
+    <h1>{{ title }}</h1>
+    <table class="table slot-grid-table">
+        <thead>
+            <tr>
+                <th>Date</th>
+                {% for student in grid.students %}
+                    <th>{{ student.name }}</th>
+                {% endfor %}
+            </tr>
+        </thead>
+        <tbody>
+            {% for row in grid.pivoted_rows %}
+                <tr>
+                    <th>{{ row.slot.date }}</th>
+                    
+                    {% for student in row.students %}
+                        <td>{% include "enrichment/partial/slot_grid_item.html" with data=student %}</td>
                     {% endfor %}
-                </tbody>
-            </table>
-        </div>
-    </div>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
 {% endblock %}

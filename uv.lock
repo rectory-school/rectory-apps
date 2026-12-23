@@ -30,19 +30,6 @@ wheels = [
 ]
 
 [[package]]
-name = "beautifulsoup4"
-version = "4.15.0"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "soupsieve" },
-    { name = "typing-extensions" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/43/65/318323f98dbee45d42dff61d8f047181bc6f2268a9068cfad035a46be5af/beautifulsoup4-4.15.0.tar.gz", hash = "sha256:288e3ca7d54b06f2ac191970bc275c1939cb46d450b255bf6718b04aa37ab4f7", size = 632571, upload-time = "2026-06-07T16:44:20.453Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/88/c6/92fcd42f1ba33e1184263f25bfabf3d27c383410470f169e4b8163bf9c17/beautifulsoup4-4.15.0-py3-none-any.whl", hash = "sha256:d6f88de62e1d4e38ecb1077eb9724cd0eff29d2a08ca16a401e9b9e93f117cf9", size = 109924, upload-time = "2026-06-07T16:44:21.566Z" },
-]
-
-[[package]]
 name = "cachetools"
 version = "7.1.7"
 source = { registry = "https://pypi.org/simple" }
@@ -355,19 +342,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "django-bootstrap4"
-version = "26.1"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "beautifulsoup4" },
-    { name = "django" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/4a/58/f2f7e73b9657b4310080bbcaca6d4702244c3ff996d180b1655564ad7455/django_bootstrap4-26.1.tar.gz", hash = "sha256:164ff10d7f21c627301bca9b5186f0b0478a2c5647d35147283f3a125bc98018", size = 43548, upload-time = "2026-01-03T07:52:33.719Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/b6/bc/962bd3665c146518004ad4ffe0fb14c4f89f78057892c7f993cf9d1cc9cd/django_bootstrap4-26.1-py3-none-any.whl", hash = "sha256:e0fa98c9e613e3f3f2fe3c394486899f62c1a11c77f5bf11653c6bcc8c0a4267", size = 25504, upload-time = "2026-01-03T07:52:32.554Z" },
-]
-
-[[package]]
 name = "django-debug-toolbar"
 version = "7.1.1"
 source = { registry = "https://pypi.org/simple" }
@@ -423,15 +397,6 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/de/dc/7f7a0464cea07575296ad7f640943f562ea78115d2f5f353c4c7dc2dff37/django_linear_migrations-2.19.0.tar.gz", hash = "sha256:5436a7d980ceb65b936a87bac5461bcce68ea24e03cd804f284ea91565589e1b", size = 19576, upload-time = "2025-09-18T11:11:33.9Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/6a/59/2a0dd9869dda4332c9d7b3b5a1de3f1975d039c42b323eb5501d02a29b21/django_linear_migrations-2.19.0-py3-none-any.whl", hash = "sha256:0fecc25bbb8a2e12e2110efa88c7237564d92adae45733c078c1eca73098c9f7", size = 15793, upload-time = "2025-09-18T11:11:32.428Z" },
-]
-
-[[package]]
-name = "django-node-assets"
-version = "0.9.16"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/62/00/32c09894e6ad580667d73a5cf046a47740aad8fdc7a5f24ce57af998800d/django_node_assets-0.9.16.tar.gz", hash = "sha256:4a7fcaf0337153b4579cf98a18862362752ccea545d8253a434cdd1d43042289", size = 6812, upload-time = "2026-03-05T23:32:44.232Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/6e/5f/62641e1a766009844199c07d8dcf7824a7bcac083d93b5b7df510992a56a/django_node_assets-0.9.16-py3-none-any.whl", hash = "sha256:62bc9ccbebf1917df5df61eaf338bc057fd86f08cbdc11c26d1210227706c829", size = 6993, upload-time = "2026-03-05T23:32:43.06Z" },
 ]
 
 [[package]]
@@ -1422,12 +1387,10 @@ dependencies = [
     { name = "django-admin-sortable2" },
     { name = "django-anymail" },
     { name = "django-bootstrap-breadcrumbs" },
-    { name = "django-bootstrap4" },
     { name = "django-environ" },
     { name = "django-hijack" },
     { name = "django-lb-health-check" },
     { name = "django-linear-migrations" },
-    { name = "django-node-assets" },
     { name = "django-safemigrate" },
     { name = "django-simple-history" },
     { name = "django-solo" },
@@ -1470,12 +1433,10 @@ requires-dist = [
     { name = "django-admin-sortable2", specifier = "~=2.3.1" },
     { name = "django-anymail", extras = ["mailgun"], specifier = "~=15.1" },
     { name = "django-bootstrap-breadcrumbs", git = "https://github.com/Hovercross/bootstrap-breadcrumbs.git" },
-    { name = "django-bootstrap4", specifier = "~=26.1" },
     { name = "django-environ", specifier = "~=0.14.0" },
     { name = "django-hijack", specifier = "~=3.7.8" },
     { name = "django-lb-health-check", specifier = ">=1.0,<2.0" },
     { name = "django-linear-migrations", specifier = "~=2.19" },
-    { name = "django-node-assets", specifier = ">=0.9.16,<1.0.0" },
     { name = "django-safemigrate", specifier = "~=6.0" },
     { name = "django-simple-history", specifier = "~=3.13.0" },
     { name = "django-solo", specifier = "~=2.5.1" },
@@ -1623,15 +1584,6 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/94/e7/b2c673351809dca68a0e064b6af791aa332cf192da575fd474ed7d6f16a2/six-1.17.0.tar.gz", hash = "sha256:ff70335d468e7eb6ec65b95b99d3a2836546063f63acc5171de367e834932a81", size = 34031, upload-time = "2024-12-04T17:35:28.174Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/b7/ce/149a00dd41f10bc29e5921b496af8b574d8413afcd5e30dfa0ed46c2cc5e/six-1.17.0-py2.py3-none-any.whl", hash = "sha256:4721f391ed90541fddacab5acf947aa0d3dc7d27b2e1e8eda2be8970586c3274", size = 11050, upload-time = "2024-12-04T17:35:26.475Z" },
-]
-
-[[package]]
-name = "soupsieve"
-version = "4.0"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/7d/5e/19b7c5d20bc2f226c44f33a9d9aab9740efed7555b96e656231fd564e514/soupsieve-4.0.tar.gz", hash = "sha256:ccd6470b256394ac44b08b86fd94b30a17d335a5335c8a3d15565f7b03d3c8cf", size = 151929, upload-time = "2026-11-03T14:28:55.388Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/4f/18/d24df2f733ee0655c58717d51add4118a70e64692d0e47d403b9aac4cf98/soupsieve-4.0-py3-none-any.whl", hash = "sha256:5e7494bfce90e06676cfb4c5c2cf22243e98e5cf24646bb1ecdda46d318550a0", size = 50158, upload-time = "2026-11-03T14:28:53.988Z" },
 ]
 
 [[package]]

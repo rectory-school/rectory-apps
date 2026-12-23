@@ -15,13 +15,9 @@
 
 {% block content %}
     {% include "enrichment/partial/icons.html" %}
-    <div class="row">
-        <div class="col-12">
-            <h1>{{ title }}</h1>
-        </div>
-    </div>
-    <div class="row">
-        <div class="col-9">
+    <h1>{{ title }}</h1>
+    <div class="with-sidebar">
+        <div>
             <h2>Week of {{ week_of }}</h2>
             <table class="table slot-grid-table">
                 <thead>
@@ -45,7 +41,7 @@
                 </tbody>
             </table>
         </div>
-        <div class="col-3">
+        <div>
             {% if jump_weeks %}
                 <h3>Jump to</h3>
                 <ul class="list-group">

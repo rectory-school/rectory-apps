@@ -13,7 +13,6 @@ dependencies = [
     "whitenoise~=6.12.0",
     "gunicorn~=26.1.0",
     "django-safemigrate~=6.0",
-    "django-bootstrap4~=26.1",
     "google-auth~=2.56.3",
     "requests~=2.34.2",
     "django-anymail[mailgun]~=15.1",
@@ -23,7 +22,6 @@ dependencies = [
     "pydantic~=2.13.4",
     "django-hijack~=3.7.8",
     "frozendict~=2.4.7",
-    "django-node-assets<1.0.0,>=0.9.16",
     "premailer<4.0.0,>=3.10.0",
     "psycopg[binary]>=3.3.4",
     "django-bootstrap-breadcrumbs @ git+https://github.com/Hovercross/bootstrap-breadcrumbs.git",
@@ -85,7 +83,6 @@ disallow_incomplete_defs = false
 # Libraries that ship without type information
 [[tool.mypy.overrides]]
 module = [
-    "django_node_assets.*",
     "django_safemigrate.*",
     "environ.*",
     "hijack.*",
@@ -125,7 +122,6 @@ DEP002 = [
     "django-admin-sortable2",
     "django-anymail",
     "django-bootstrap-breadcrumbs",
-    "django-bootstrap4",
     "django-lb-health-check",
     "django-linear-migrations",
     "psycopg",
@@ -136,7 +132,7 @@ DEP004 = ["debug_toolbar"]
 
 [tool.ruff]
 line-length = 88
-extend-exclude = ["node_modules", "scratch"]
+extend-exclude = ["scratch"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "UP", "DJ"]

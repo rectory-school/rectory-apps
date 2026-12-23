@@ -1,0 +1,14 @@
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb">
+        {% for url, label in breadcrumbs %}
+            {# The breadcrumb tag has already escaped the label #}
+            {% if forloop.last %}
+                <li aria-current="page">{{ label|safe }}</li>
+            {% elif url %}
+                <li><a href="{{ url }}">{{ label|safe }}</a></li>
+            {% else %}
+                <li>{{ label|safe }}</li>
+            {% endif %}
+        {% endfor %}
+    </ol>
+</nav>

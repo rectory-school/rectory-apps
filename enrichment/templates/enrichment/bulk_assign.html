@@ -1,6 +1,6 @@
 {% extends "enrichment/base.html" %}
 
-{% load django_bootstrap_breadcrumbs bootstrap4 static %}
+{% load django_bootstrap_breadcrumbs static %}
 
 {% block title %}Bulk assign{% endblock %}
 
@@ -14,9 +14,8 @@
     {{ block.super }}
 
     <link href="{% static 'vendor/tom-select/tom-select.min.css' %}" rel="stylesheet">
-    <link href="{% static 'enrichment/bulk_assign.css' %}" rel="stylesheet">
-    <script src="{% static 'vendor/tom-select/tom-select.complete.min.js' %}"></script>
-    <script src="{% static 'enrichment/bulk_assign.js' %}"></script>
+    <script src="{% static 'vendor/tom-select/tom-select.complete.min.js' %}" defer></script>
+    <script src="{% static 'enrichment/bulk_assign.js' %}" defer></script>
 {% endblock %}
 
 {% block content %}
@@ -24,7 +23,7 @@
 
     <form method="post" id="bulk-assign">
         {% csrf_token %}
-        {% bootstrap_form form %}
+        {{ form.as_div }}
         <button type="submit" class="btn btn-secondary">Preview</button>
 
         {% if plan %}
@@ -46,7 +45,7 @@
 
                 {% if plan.replacements %}
                     <div class="alert alert-warning" role="alert">
-                        <h3 class="alert-heading h5">
+                        <h3 class="alert-heading">
                             {{ plan.replacements|length }} existing assignment{{ plan.replacements|length|pluralize }} will be replaced
                         </h3>
                         <table class="table table-sm mb-0">
