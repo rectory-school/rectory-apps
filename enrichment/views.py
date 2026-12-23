@@ -24,6 +24,7 @@ from accounts.models import User
 from blackbaud.advising import get_advisees
 from blackbaud.models import AdvisoryCourse, AdvisorySchool, Student, Teacher
 from enrichment.bulk import BulkAssignment, Outcome
+from enrichment.export import rosters_workbook
 from enrichment.forms import BulkAssignForm
 from enrichment.models import Option, Signup, Slot
 from enrichment.slots import (
@@ -421,19 +422,26 @@ class AssignByStudentView(AssignAllView):
         return list(slots)
 
 
-class WeeklyReportView(PermissionRequiredMixin, BaseDateMixin, TemplateView):
-    permission_required = "enrichment.view_reports"
-    template_name = "enrichment/weekly_report.html"
+class ReportView(PermissionRequiredMixin, BaseDateMixin, TemplateView):
+    """A report on where the advisees are going over one week"""
 
-    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+    permission_required = "enrichment.view_reports"
+
+    def get_generator(self) -> GridGenerator:
         students = {pair.student for pair in get_advisees()}
         sorted_students = sorted(students, key=lambda obj: obj.sort_key)
         assert isinstance(self.request.user, accounts.models.User)
-        grid = GridGenerator(
-            self.request.user,
-            self.slots,
-            sorted_students,
-        )
+
+        return GridGenerator(self.request.user, self.slots, sorted_students)
+
+
+class StudentDestinationsView(ReportView):
+    """Where each student is going"""
+
+    template_name = "enrichment/student_destinations.html"
+
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        grid = self.get_generator()
 
         badly_assigned: defaultdict[GridSlot, list[GridSignup]] = defaultdict(list)
         for signup in sorted(
@@ -443,16 +451,44 @@ class WeeklyReportView(PermissionRequiredMixin, BaseDateMixin, TemplateView):
 
         return {
             "by_student": [(row.slot, row.students) for row in grid.pivoted_rows],
-            "by_option": [
-                (slot, grid.roster[slot], grid.unassigned_by_slot[slot])
-                for slot in grid.slots
-            ],
             "badly_assigned": [
                 (slot, badly_assigned[slot])
                 for slot in grid.slots
                 if slot in badly_assigned
             ],
         }
+
+
+class LocationRostersView(ReportView):
+    """Who is going to each location"""
+
+    template_name = "enrichment/location_rosters.html"
+
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        grid = self.get_generator()
+
+        return {
+            "week_of": self.get_base_date().isoformat(),
+            "by_option": [
+                (slot, grid.roster[slot], grid.unassigned_by_slot[slot])
+                for slot in grid.slots
+            ],
+        }
+
+
+class LocationRostersExportView(ReportView):
+    """The location rosters as a spreadsheet"""
+
+    def get(self, request: HttpRequest, *args: Any, **kwargs: Any) -> HttpResponse:
+        filename = f"rosters-{self.get_base_date().isoformat()}.xlsx"
+
+        return HttpResponse(
+            rosters_workbook(self.get_generator()),
+            content_type=(
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            ),
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )
 
 
 def get_monday(d: date | None = None) -> date:

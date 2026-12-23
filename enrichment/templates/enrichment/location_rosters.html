@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+
+{% block title %}Location rosters{% endblock %}
+
+{% block content %}
+    <h1>Location rosters</h1>
+    <p>
+        <a class="btn btn-secondary"
+           href="{% url 'enrichment:location-rosters-export' %}?date={{ week_of }}">Export to Excel</a>
+    </p>
+
+    {% for slot, options, unassigned in by_option %}
+        <h2 id="by-option-{{ slot.id }}">{{ slot.date }}</h2>
+        {% if slot.description %}
+            <p>{{ slot.description }}</p>
+        {% endif %}
+
+        <h3 title="{{ slot.date }}">Unassigned students</h3>
+        {% if unassigned %}
+            <ul>
+                {% for student in unassigned %}
+                    <li>{{ student.name }}</li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <p>All students are assigned</p>
+        {% endif %}
+
+        {% for entry in options %}
+            <h3 title="{{ slot.date }}" id="by-option-{{ slot.id }}-{{ entry.option.id }}">{{ entry.option.teacher.name }}</h3>
+            <p>{{ slot.date }}</p>
+            <p>{{ entry.location }}</p>
+            {% if entry.option.description %}
+                <p>{{ entry.option.description }}</p>
+            {% endif %}
+
+            {% if entry.students %}
+                <ul>
+                    {% for student in entry.students %}
+                        <li>{{ student.name }}</li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <p>No students assigned</p>
+            {% endif %}
+        {% endfor %}
+    {% endfor %}
+{% endblock %}
+        

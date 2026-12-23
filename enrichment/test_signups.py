@@ -2,7 +2,8 @@
 
 import json
 import re
-from datetime import time, timedelta
+from datetime import datetime, time, timedelta
+from io import BytesIO
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -11,6 +12,7 @@ from django.contrib.auth.models import Permission
 from django.contrib.messages import get_messages
 from django.urls import reverse
 from django.utils import timezone
+from openpyxl import load_workbook
 
 import blackbaud.models
 from accounts.models import User
@@ -262,18 +264,18 @@ def test_location_override_outside_of_grid(data):
     assert entry.location == "Library"
 
 
-def _weekly_report(data: SimpleNamespace, client):
+def _report(data: SimpleNamespace, client, name: str):
     response = client.get(
-        reverse("enrichment:weekly-report"), {"date": data.first_slot.date.isoformat()}
+        reverse(f"enrichment:{name}"), {"date": data.first_slot.date.isoformat()}
     )
     assert response.status_code == 200
     return response
 
 
 @pytest.mark.usefixtures("static_files")
-def test_weekly_report_unavailable_signup(unavailable, client, superuser):
+def test_student_destinations_unavailable_signup(unavailable, client, superuser):
     client.force_login(superuser)
-    response = _weekly_report(unavailable, client)
+    response = _report(unavailable, client, "student-destinations")
 
     ((_, bad_signups),) = response.context["badly_assigned"]
     assert [signup.student.name for signup in bad_signups] == ["Jimmy Neutron"]
@@ -281,13 +283,26 @@ def test_weekly_report_unavailable_signup(unavailable, client, superuser):
     _, rows = response.context["by_student"][0]
     assert [row.valid_selection for row in rows] == [None]
 
+
+@pytest.mark.usefixtures("static_files")
+def test_location_rosters_unavailable_signup(unavailable, client, superuser):
+    client.force_login(superuser)
+    response = _report(unavailable, client, "location-rosters")
+
     _, entries, unassigned = response.context["by_option"][0]
     assert entries == []
     assert [student.name for student in unassigned] == ["Jimmy Neutron"]
 
 
+def test_weekly_report_url_redirects_with_its_date(client):
+    response = client.get("/enrichment/reports/weekly/?date=2026-01-05")
+
+    assert response.status_code == 301
+    assert response.url == "/enrichment/reports/students/?date=2026-01-05"
+
+
 @pytest.mark.usefixtures("static_files")
-def test_weekly_report_shows_admin_only_signup_to_all_viewers(data, client):
+def test_location_rosters_show_admin_only_signup_to_all_viewers(data, client):
     data.option.admin_only = True
     data.option.save()
     _sign_up(data, data.first_slot)
@@ -295,7 +310,7 @@ def test_weekly_report_shows_admin_only_signup_to_all_viewers(data, client):
     viewer = User.objects.create(email="viewer@example.org")
     viewer.user_permissions.add(Permission.objects.get(codename="view_reports"))
     client.force_login(viewer)
-    response = _weekly_report(data, client)
+    response = _report(data, client, "location-rosters")
 
     _, (entry,), unassigned = response.context["by_option"][0]
     assert [student.name for student in entry.students] == ["Jimmy Neutron"]
@@ -514,7 +529,7 @@ def test_grid_title_escapes_names(data, client, superuser):
         ("Dr", "Coach Pat", "Coach Pat"),
     ],
 )
-def test_weekly_report_uses_formal_name(
+def test_student_destinations_use_formal_name(
     data, client, superuser, static_files, honorific, override, expected
 ):
     teacher = data.option.teacher
@@ -527,7 +542,7 @@ def test_weekly_report_uses_formal_name(
     client.force_login(superuser)
 
     content = client.get(
-        reverse("enrichment:weekly-report"),
+        reverse("enrichment:student-destinations"),
         {"date": data.first_slot.date.isoformat()},
     ).content.decode()
 
@@ -578,3 +593,41 @@ def test_menu_does_not_count_a_week_without_slots(
     content = client.get("/").content.decode()
 
     assert "Nothing scheduled this week" in content
+
+
+@pytest.mark.usefixtures("static_files")
+def test_location_rosters_export(data, client, superuser):
+    # Text that a spreadsheet would otherwise run
+    LocationOverride.objects.create(
+        slot=data.first_slot, option=data.option, location="=1+1"
+    )
+    _sign_up(data, data.first_slot)
+    client.force_login(superuser)
+
+    response = _report(data, client, "location-rosters-export")
+    sheet = load_workbook(BytesIO(response.content))["Rosters"]
+
+    header, row = sheet.iter_rows()
+    assert [cell.value for cell in header] == [
+        "Date",
+        "Facilitator",
+        "Location",
+        "Student",
+    ]
+    day = row[0].value
+    assert isinstance(day, datetime)
+    assert day.date() == data.first_slot.date
+    assert [cell.value for cell in row[1:]] == [
+        "facilitator Teacher",
+        "=1+1",
+        "Jimmy Neutron",
+    ]
+    assert row[2].data_type == "s"
+
+
+def test_location_rosters_export_requires_permission(client):
+    client.force_login(User.objects.create(email="user@example.org"))
+
+    response = client.get(reverse("enrichment:location-rosters-export"))
+
+    assert response.status_code == 403
