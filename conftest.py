@@ -9,6 +9,8 @@ from django.test import override_settings
 
 from accounts.models import User
 
+pytest_plugins = ["core.pytest_step_summary"]
+
 
 @contextmanager
 def static_files_context():
