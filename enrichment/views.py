@@ -6,7 +6,6 @@ from functools import cached_property
 from typing import Any
 
 from django.contrib import messages
-from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin, PermissionRequiredMixin
 from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import SuspiciousOperation
@@ -451,9 +450,12 @@ class AssignInput(BaseModel):
         return Option.objects.get(pk=self.option_id)
 
 
-@login_required
 @require_http_methods(["POST"])
 def assign(request: HttpRequest) -> JsonResponse:
+    # The grid's script reads the response, so it can't follow a login redirect
+    if not request.user.is_authenticated:
+        return JsonResponse({"success": False, "code": "not-logged-in"}, status=401)
+
     try:
         json_data = json.loads(request.body)
         data = AssignInput(**json_data)
