@@ -65,6 +65,11 @@ BLACKBAUD_OAUTH_SECRET = env("BLACKBAUD_OAUTH_SECRET", default=None)
 # Seconds to wait on a stalled Blackbaud request before giving up
 BLACKBAUD_TIMEOUT = env.float("BLACKBAUD_TIMEOUT", default=30)
 
+# Set for a single run, when most of the records of one type really have gone
+BLACKBAUD_ALLOW_MASS_DEACTIVATION = env.bool(
+    "BLACKBAUD_ALLOW_MASS_DEACTIVATION", default=False
+)
+
 STORAGES = {
     "default": {
         "BACKEND": env(
