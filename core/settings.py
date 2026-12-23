@@ -129,7 +129,6 @@ INSTALLED_APPS = [
     "adminsortable2",
     "django_safemigrate",
     "django_linear_migrations",
-    "django_bootstrap_breadcrumbs",
     "solo",
     "simple_history",
     "hijack",
