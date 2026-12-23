@@ -23,6 +23,40 @@ const mustInts = (val) => {
 
     return items.map((item) => mustInt(item));
 }
+const icon = (name) => {
+    const namespace = "http://www.w3.org/2000/svg";
+
+    const svg = document.createElementNS(namespace, "svg");
+    svg.classList.add("icon");
+    svg.setAttribute("aria-hidden", "true");
+
+    const use = document.createElementNS(namespace, "use");
+    use.setAttribute("href", `#icon-${name}`);
+    svg.appendChild(use);
+
+    return svg;
+}
+
+// Each group is {label, options}; an entry without a label is a lone option
+const buildSelect = (groups) => {
+    const select = document.createElement("select");
+
+    for (const group of groups) {
+        const parent = group.label ? select.appendChild(document.createElement("optgroup")) : select;
+        if (group.label) {
+            parent.label = group.label;
+        }
+
+        for (const { value, text, selected = false, disabled = false } of group.options) {
+            const option = new Option(text, value, selected, selected);
+            option.disabled = disabled;
+            parent.appendChild(option);
+        }
+    }
+
+    return select;
+}
+
 document.addEventListener('DOMContentLoaded', () => {
     const optionsById = JSON.parse(document.getElementById('all-options').textContent);
     const assignURL = JSON.parse(document.getElementById('assign-url').textContent);
@@ -31,6 +65,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll(".slot-grid-item.editable").forEach((elem) => {
         let editing = false;
         let saving = false;
+        let picker = null;
 
         const data = elem.dataset;
 
@@ -57,6 +92,9 @@ document.addEventListener('DOMContentLoaded', () => {
             editing = false;
             saving = false;
 
+            picker?.destroy();
+            picker = null;
+
             const getSpace = () => {
                 const space = document.createElement("span");
                 space.innerText = " "
@@ -64,20 +102,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 return space;
             }
 
-            const getIcon = (...classes) => {
-                const icon = document.createElement("i");
-                for (const s of classes) {
-                    icon.classList.add(s);
-                }
-
-                return icon;
-            }
-
-            const elems = [getIcon("fa-solid", "fa-edit")];
+            const elems = [icon("edit")];
 
             if (currentLocked) {
                 elems.push(getSpace());
-                elems.push(getIcon("fa-solid", "fa-lock"));
+                elems.push(icon("lock"));
             }
 
 
@@ -102,55 +131,34 @@ document.addEventListener('DOMContentLoaded', () => {
 
             editing = true;
 
-            const selectOptions = [{
-                "id": 0,
-                "text": "Unassigned",
-            }]
+            const toOption = (item, locked) => ({
+                value: locked ? `${item.id}-locked` : `${item.id}`,
+                text: item.display,
+                selected: item.id === currentOptionId && currentLocked === locked,
+            });
+
+            const groups = [{ options: [{ value: "0", text: "Unassigned" }] }];
 
             // Without this, "Unassigned" would appear to be the current selection
             // and picking it would do nothing
             if (currentUnavailable) {
-                selectOptions.push({
-                    "id": `${currentOptionId}`,
-                    "text": getCurrentText(),
-                    "selected": true,
-                    "disabled": true,
+                groups[0].options.push({
+                    value: `${currentOptionId}`,
+                    text: getCurrentText(),
+                    selected: true,
+                    disabled: true,
                 });
             }
 
-            selectOptions.push({
-                "text": "Preferred",
-                "children": preferredOptions.map((item) => ({ id: `${item.id}`, text: item.display, selected: (item.id === currentOptionId && !currentLocked) }))
-            });
+            for (const [label, options] of [["Preferred", preferredOptions], ["Other", remainingOptions]]) {
+                groups.push({ label, options: options.map((item) => toOption(item, false)) });
 
-            if (allowLocking) {
-                selectOptions.push({
-                    "text": "Preferred (locked)",
-                    "children": preferredOptions.map((item) => ({ id: `${item.id}-locked`, text: item.display, selected: (item.id === currentOptionId && currentLocked) }))
-                });
+                if (allowLocking) {
+                    groups.push({ label: `${label} (locked)`, options: options.map((item) => toOption(item, true)) });
+                }
             }
 
-            selectOptions.push({
-                "text": "Other",
-                "children": remainingOptions.map((item) => ({ id: `${item.id}`, text: item.display, selected: item.id === currentOptionId }))
-            });
-
-            if (allowLocking) {
-                selectOptions.push({
-                    "text": "Other (locked)",
-                    "children": remainingOptions.map((item) => ({ id: `${item.id}-locked`, text: item.display, selected: (item.id === currentOptionId && currentLocked) }))
-                });
-            }
-
-            const placeholder = document.createElement('select');
-            elem.replaceChildren(placeholder);
-            $(placeholder).select2({
-                data: selectOptions
-            });
-            $(placeholder).select2('open');
-            $(placeholder).on('select2:close', () => reset());
-            $(placeholder).on('select2:select', async (selectEvt) => {
-                let rawId = selectEvt.params.data.id;
+            const save = async (rawId) => {
                 let locked = false;
                 if (rawId.endsWith("-locked")) {
                     rawId = rawId.slice(0, -7)
@@ -159,8 +167,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 const id = mustInt(rawId);
 
-                saving = true;
-                elem.classList.add("saving");
+                picker.destroy();
+                picker = null;
 
                 const postData = {
                     slot_id: slotId,
@@ -169,8 +177,8 @@ document.addEventListener('DOMContentLoaded', () => {
                     admin_lock: locked,
                 }
 
-                const spinner = document.createElement("i");
-                spinner.classList.add("fa-solid", "fa-spinner", "fa-spin");
+                const spinner = icon("spinner");
+                spinner.classList.add("spin");
 
                 elem.replaceChildren(spinner);
 
@@ -196,7 +204,28 @@ document.addEventListener('DOMContentLoaded', () => {
                 currentLocked = locked;
                 currentUnavailable = false;
                 reset();
+            };
+
+            const select = buildSelect(groups);
+            elem.replaceChildren(select);
+
+            // Both callbacks wait for Tom Select to finish before it is destroyed
+            picker = new TomSelect(select, {
+                maxOptions: null,
+                dropdownParent: "body",
+                plugins: ["dropdown_input"],
+                onChange: (value) => {
+                    saving = true;
+                    elem.classList.add("saving");
+                    setTimeout(() => save(value));
+                },
+                onDropdownClose: () => setTimeout(() => {
+                    if (!saving) {
+                        reset();
+                    }
+                }),
             });
+            picker.open();
         });
     });
 });

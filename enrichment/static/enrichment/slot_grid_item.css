@@ -6,12 +6,21 @@
     cursor: not-allowed;
 }
 
-.slot-grid-item.saving {
-    cursor: not-allowed
+.slot-grid-item .icon {
+    width: 1em;
+    height: 1em;
+    fill: currentColor;
+    vertical-align: -0.125em;
 }
 
-.slot-grid-item select {
-    width: 100%;
+.slot-grid-item .icon.spin {
+    animation: spin 2s linear infinite;
+}
+
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
 }
 
 .slot-grid-table {
