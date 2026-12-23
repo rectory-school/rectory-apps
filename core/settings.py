@@ -12,86 +12,74 @@ https://docs.djangoproject.com/en/3.2/ref/settings/
 
 from email.utils import parseaddr
 from pathlib import Path
-from secrets import token_hex
 
+import dj_database_url
 import django_stubs_ext
-import environ
 
+from core.env import Environment
 from core.logging import configure_logging, log_level
 
 # Lets Django classes be subscripted, such as admin.ModelAdmin[Slot]
 django_stubs_ext.monkeypatch()
 
-env = environ.Env()
+env = Environment()
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-DEBUG = env.bool("DEBUG", default=False)
-SECRET_KEY = env("SECRET_KEY", default=token_hex(64))
+DEBUG = env.DEBUG
+SECRET_KEY = env.SECRET_KEY
 
 DATABASES = {
-    "default": env.db(
-        default="sqlite:///" + (BASE_DIR / "db.sqlite3").absolute().as_posix()
+    "default": dj_database_url.parse(
+        env.DATABASE_URL
+        or "sqlite:///" + (BASE_DIR / "db.sqlite3").absolute().as_posix()
     ),
 }
-CACHES = {"default": env.cache(default="locmemcache://")}
-ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=["127.0.0.1", "localhost"])
-CSRF_TRUSTED_ORIGINS = env.list(
-    "CSRF_TRUSTED_ORIGINS", default=["http://localhost:8000", "http://127.0.0.1:8000"]
-)
-CSRF_COOKIE_SECURE = env.bool("CSRF_COOKIE_SECURE", default=False)
-SECURE_SSL_REDIRECT = env.bool("SECURE_SSL_REDIRECT", default=False)
-SESSION_COOKIE_SECURE = env.bool("SESSION_COOKIE_SECURE", default=False)
-SECURE_HSTS_SECONDS = env.int("SECURE_HSTS_SECONDS", default=None)
+ALLOWED_HOSTS = env.ALLOWED_HOSTS
+CSRF_TRUSTED_ORIGINS = env.CSRF_TRUSTED_ORIGINS
+CSRF_COOKIE_SECURE = env.CSRF_COOKIE_SECURE
+SECURE_SSL_REDIRECT = env.SECURE_SSL_REDIRECT
+SESSION_COOKIE_SECURE = env.SESSION_COOKIE_SECURE
+SECURE_HSTS_SECONDS = env.SECURE_HSTS_SECONDS
 
 
-GOOGLE_OAUTH_CLIENT_ID = env("GOOGLE_OAUTH_CLIENT_ID", default=None)
-GOOGLE_HOSTED_DOMAINS = env.list("GOOGLE_HOSTED_DOMAINS", default=[])
+GOOGLE_OAUTH_CLIENT_ID = env.GOOGLE_OAUTH_CLIENT_ID
+GOOGLE_HOSTED_DOMAINS = env.GOOGLE_HOSTED_DOMAINS
 
 # The base URL to use when sending emails
-EMAIL_BASE_URL = env("EMAIL_BASE_URL", default="http://localhost:8000")
-STORED_MAIL_SEND_ENABLED = env.bool("STORED_MAIL_SEND_ENABLED", default=True)
+EMAIL_BASE_URL = env.EMAIL_BASE_URL
+STORED_MAIL_SEND_ENABLED = env.STORED_MAIL_SEND_ENABLED
 
 # These are allowed to be empty so that PR checks can run
-BLACKBAUD_TOKEN_URL = env("BLACKBAUD_TOKEN_URL", default=None)
-BLACKBAUD_API_BASE = env("BLACKBAUD_API_BASE", default=None)
-BLACKBAUD_OAUTH_KEY = env("BLACKBAUD_OAUTH_KEY", default=None)
-BLACKBAUD_OAUTH_SECRET = env("BLACKBAUD_OAUTH_SECRET", default=None)
+BLACKBAUD_TOKEN_URL = env.BLACKBAUD_TOKEN_URL
+BLACKBAUD_API_BASE = env.BLACKBAUD_API_BASE
+BLACKBAUD_OAUTH_KEY = env.BLACKBAUD_OAUTH_KEY
+BLACKBAUD_OAUTH_SECRET = env.BLACKBAUD_OAUTH_SECRET
 
 # Seconds to wait on a stalled Blackbaud request before giving up
-BLACKBAUD_TIMEOUT = env.float("BLACKBAUD_TIMEOUT", default=30)
+BLACKBAUD_TIMEOUT = env.BLACKBAUD_TIMEOUT
 
 # Set for a single run, when most of the records of one type really have gone
-BLACKBAUD_ALLOW_MASS_DEACTIVATION = env.bool(
-    "BLACKBAUD_ALLOW_MASS_DEACTIVATION", default=False
-)
+BLACKBAUD_ALLOW_MASS_DEACTIVATION = env.BLACKBAUD_ALLOW_MASS_DEACTIVATION
 
 STORAGES = {
-    "default": {
-        "BACKEND": env(
-            "DEFAULT_FILE_STORAGE",
-            default="django.core.files.storage.FileSystemStorage",
-        )
-    },
+    "default": {"BACKEND": env.DEFAULT_FILE_STORAGE},
     "staticfiles": {
         "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"
     },
 }
 
 # Mail configuration
-MAILGUN_API_KEY = env("MAILGUN_API_KEY", default=None)
-MAILGUN_SENDER_DOMAIN = env("MAILGUN_SENDER_DOMAIN", default=None)
-SERVER_EMAIL = env("SERVER_EMAIL", default="root@localhost")
-DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="root@localhost")
-HOSTED_ENVIRONMENT = env.bool("HOSTED_ENVIRONMENT", False)
+MAILGUN_API_KEY = env.MAILGUN_API_KEY
+MAILGUN_SENDER_DOMAIN = env.MAILGUN_SENDER_DOMAIN
+SERVER_EMAIL = env.SERVER_EMAIL
+DEFAULT_FROM_EMAIL = env.DEFAULT_FROM_EMAIL
+HOSTED_ENVIRONMENT = env.HOSTED_ENVIRONMENT
 
-ADMINS = tuple(parseaddr(email) for email in env.list("DJANGO_ADMINS", default=[]))
-MANAGERS = tuple(parseaddr(email) for email in env.list("DJANGO_MANAGERS", default=[]))
+ADMINS = tuple(parseaddr(email) for email in env.DJANGO_ADMINS)
+MANAGERS = tuple(parseaddr(email) for email in env.DJANGO_MANAGERS)
 
-EMAIL_BACKEND = env(
-    "EMAIL_BACKEND",
-    default="django.core.mail.backends.filebased.EmailBackend",
-)
+EMAIL_BACKEND = env.EMAIL_BACKEND
 
 EMAIL_FILE_PATH = BASE_DIR / "scratch" / "emails"
 
@@ -235,7 +223,7 @@ STATIC_URL = "/static/"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 MEDIA_ROOT = BASE_DIR / "scratch" / "media"
-MEDIA_URL = env.str("MEDIA_URL", "/media/")
+MEDIA_URL = env.MEDIA_URL
 
 STATIC_ROOT = BASE_DIR / "scratch" / "static"
 STATICFILES_DIRS = [BASE_DIR / "static"]

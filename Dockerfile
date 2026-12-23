@@ -1,9 +1,9 @@
-FROM python:3.14-bookworm AS uv-base
+FROM python:3.14-trixie AS uv-base
 
 WORKDIR /app
 
 RUN pip install pip==26.2.1
-RUN pip install uv==0.12.5
+RUN pip install uv==0.14.0
 
 FROM uv-base AS python-builder
 
@@ -28,7 +28,7 @@ RUN uv sync --locked
 RUN playwright install --with-deps --only-shell chromium
 
 # Keep this stage last, so that it is what gets built when no target is named
-FROM python:3.14-slim-bookworm AS prod
+FROM python:3.14-slim-trixie AS prod
 
 COPY --from=python-builder /app/.venv /app/.venv/
 
