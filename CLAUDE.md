@@ -45,7 +45,7 @@ A single test: `docker compose run --rm web uv run pytest enrichment/test_signup
 
 `mypy` requires annotations everywhere but tests and migrations. A new test module has to be added to the list of them in `pyproject.toml`, or mypy asks for annotations in it too. Keep `django-stubs` on the same minor version as Django.
 
-Settings come only from environment variables (see `core/settings.py`). Compose sets them, filling some in from the shell or a `.env` file that the application itself never reads; add a new setting to `compose.yaml` if it is needed locally. Locally, email is written to `scratch/emails/`, and login is native username and password when `GOOGLE_OAUTH_CLIENT_ID` is unset.
+Settings come only from environment variables, each declared in `core/env.py`. Compose sets them, filling some in from the shell or a `.env` file that the application itself never reads; add a new setting to `compose.yaml` if it is needed locally. Locally, email is written to `scratch/emails/`, and login is native username and password when `GOOGLE_OAUTH_CLIENT_ID` is unset.
 
 To see what a request or job did, query the local Aspire dashboard, which holds the traces and logs from the running stack:
 
