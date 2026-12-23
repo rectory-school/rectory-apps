@@ -49,6 +49,12 @@
     left: 0;
 }
 
+.slot-grid-item .save-error {
+    display: block;
+    color: #b02a37;
+    cursor: auto;
+}
+
 .slot-grid-table {
     width: 100%;
     table-layout: fixed;
