@@ -1,12 +1,12 @@
-{% extends "enrichment/base.html" %}
+{% extends "base.html" %}
 
 {% load static %}
 
 {% block title %}Bulk assign{% endblock %}
 
 {% block breadcrumbs %}
-    {{ block.super }}
-
+    <li><a href="{% url 'home' %}">Home</a></li>
+    <li><a href="{% url 'enrichment:index' %}">Enrichment</a></li>
     <li aria-current="page">Bulk assign</li>
 {% endblock %}
 

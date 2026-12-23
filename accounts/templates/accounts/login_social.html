@@ -4,7 +4,7 @@
     Log in
 {% endblock title %}
 {% block breadcrumbs %}
-    {{ block.super }}
+    <li><a href="{% url 'home' %}">Home</a></li>
     <li aria-current="page">Log in with Google</li>
 {% endblock breadcrumbs %}
 {% block content %}

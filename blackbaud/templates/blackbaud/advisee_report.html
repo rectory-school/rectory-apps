@@ -1,10 +1,10 @@
-{% extends "blackbaud/base.html" %}
+{% extends "base.html" %}
 
 {% block title%}Advisee Report{% endblock %}
 
 {% block breadcrumbs %}
-    {{ block.super }}
-
+    <li><a href="{% url 'home' %}">Home</a></li>
+    <li><a href="{% url 'blackbaud:index' %}">SIS Tools</a></li>
     <li aria-current="page">Advisee Report</li>
 {% endblock %}
 
