@@ -8,7 +8,7 @@ from solo.models import SingletonModel
 class SyncConfig(SingletonModel):
     """Sync config for connecting with BlackBaud"""
 
-    last_sync_attempt = models.DateTimeField(null=True)
+    last_sync_time = models.DateTimeField(null=True)
     sync_enabled = models.BooleanField(default=True)
     teacher_group = models.ForeignKey(
         django.contrib.auth.models.Group,

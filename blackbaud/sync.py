@@ -139,17 +139,17 @@ def auto_sync(force=False):
     # This just ensures the singleton exists
     models.SyncConfig.get_solo()
 
+    # The lock stops two syncs from running at once
     with transaction.atomic():
         config: models.SyncConfig = models.SyncConfig.objects.select_for_update().get()
 
         if not (force or config.sync_enabled):
             raise SyncNotEnabled()
 
-        config.last_sync_attempt = timezone.now()
-        config.save()
+        _sync(config)
 
-        with transaction.atomic():
-            _sync(config)
+        config.last_sync_time = timezone.now()
+        config.save()
 
 
 def _sync(config: models.SyncConfig):

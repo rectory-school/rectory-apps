@@ -11,8 +11,8 @@ from . import models
 
 @admin.register(models.SyncConfig)
 class SyncConfigAdmin(SingletonModelAdmin):
-    fields = ["sync_enabled", "teacher_group", "last_sync_attempt"]
-    readonly_fields = ["last_sync_attempt"]
+    fields = ["sync_enabled", "teacher_group", "last_sync_time"]
+    readonly_fields = ["last_sync_time"]
 
 
 class NoAdd(admin.ModelAdmin):
