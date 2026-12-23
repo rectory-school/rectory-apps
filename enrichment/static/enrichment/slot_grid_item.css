@@ -1,3 +1,8 @@
+.slot-grid-item {
+    display: block;
+    position: relative;
+}
+
 .slot-grid-item.editable {
     cursor: pointer;
 }
@@ -21,6 +26,27 @@
     to {
         transform: rotate(360deg);
     }
+}
+
+/* The picker and spinner are laid over the hidden contents to avoid moving the page */
+.slot-grid-item.editing > * {
+    visibility: hidden;
+}
+
+.slot-grid-item.editing > .ts-wrapper {
+    visibility: visible;
+    position: absolute;
+    /* The control is taller than a line of text, so centre it on the first line */
+    top: -0.375rem;
+    left: 0;
+    right: 0;
+}
+
+.slot-grid-item.saving > .icon.spin {
+    visibility: visible;
+    position: absolute;
+    top: 0.25rem;
+    left: 0;
 }
 
 .slot-grid-table {
