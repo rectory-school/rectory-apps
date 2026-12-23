@@ -5,21 +5,25 @@ from datetime import date, timedelta
 from functools import cached_property
 from typing import Any
 
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin, PermissionRequiredMixin
 from django.core.exceptions import SuspiciousOperation
 from django.db.models import Q
 from django.http import HttpRequest, HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404
-from django.urls import reverse
+from django.template.defaultfilters import pluralize
+from django.urls import reverse, reverse_lazy
 from django.views import View
 from django.views.decorators.http import require_http_methods
-from django.views.generic import TemplateView
+from django.views.generic import FormView, TemplateView
 from pydantic import BaseModel, ValidationError, field_validator
 
 import accounts.models
 from blackbaud.advising import get_advisees
 from blackbaud.models import AdvisoryCourse, AdvisorySchool, Student, Teacher
+from enrichment.bulk import BulkAssignment, Outcome
+from enrichment.forms import BulkAssignForm
 from enrichment.models import Option, Signup, Slot
 from enrichment.slots import (
     GridGenerator,
@@ -226,6 +230,64 @@ class AssignUnassignedView(AssignAllView):
         }
 
         return [obj for obj in students if obj.pk in unassigned_ids]
+
+
+class BulkAssignView(AssignAllPermissionRequired, FormView):
+    """Assign students to one option across many slots, after a preview"""
+
+    template_name = "enrichment/bulk_assign.html"
+    form_class = BulkAssignForm
+    success_url = reverse_lazy("enrichment:assign-bulk")
+
+    def get_form_kwargs(self) -> dict[str, Any]:
+        return {**super().get_form_kwargs(), "user": self.request.user}
+
+    def form_valid(self, form: BulkAssignForm):
+        data = form.cleaned_data
+        assert isinstance(self.request.user, accounts.models.User)
+
+        assignment = BulkAssignment(
+            user=self.request.user,
+            option=data["option"],
+            students=list(data["students"]),
+            slots=data["slots"],
+            admin_lock=data.get("admin_lock", False),
+            replace=data["replace"],
+        )
+        plan = assignment.plan()
+
+        confirmed = self.request.POST.get("confirm")
+        if confirmed is not None and confirmed == plan.fingerprint:
+            assignment.apply(plan)
+            count = len(plan.changes)
+            messages.success(
+                self.request,
+                f"Saved {count} assignment{pluralize(count)} to {assignment.option}",
+            )
+            return super().form_valid(form)
+
+        return self.render_to_response(
+            self.get_context_data(
+                form=form,
+                plan=plan,
+                option=assignment.option,
+                outdated=confirmed is not None,
+                skipped=[
+                    (label, items)
+                    for outcome, label in SKIP_LABELS.items()
+                    if (items := plan.of(outcome))
+                ],
+            )
+        )
+
+
+SKIP_LABELS = {
+    Outcome.UNCHANGED: "Already assigned to this option",
+    Outcome.KEPT: "Keeping the existing assignment",
+    Outcome.LOCKED: "The existing assignment is locked",
+    Outcome.CLOSED: "The slot is locked out",
+    Outcome.UNAVAILABLE: "The option is not available",
+}
 
 
 class AdviseeListView(AssignAllPermissionRequired, TemplateView):
