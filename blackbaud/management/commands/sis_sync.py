@@ -2,7 +2,7 @@
 
 from django.core.management.base import BaseCommand
 
-from blackbaud.sync import SyncNotEnabled, auto_sync
+from blackbaud.sync import SyncAlreadyRunning, SyncNotEnabled, auto_sync
 
 
 class Command(BaseCommand):
@@ -20,3 +20,5 @@ class Command(BaseCommand):
             auto_sync(opts["force"])
         except SyncNotEnabled:
             self.stdout.write("Blackbaud sync is not currently enabled")
+        except SyncAlreadyRunning:
+            self.stdout.write("Blackbaud sync is already running")

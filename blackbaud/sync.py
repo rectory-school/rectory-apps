@@ -26,6 +26,10 @@ class SyncNotEnabled(Exception):
     """The sync has not been enabled"""
 
 
+class SyncAlreadyRunning(Exception):
+    """Another process is running the sync"""
+
+
 class SyncNotConfigured(Exception):
     def __init__(self, param_name: str):
         self.param_name = param_name
@@ -139,9 +143,15 @@ def auto_sync(force=False):
     # This just ensures the singleton exists
     models.SyncConfig.get_solo()
 
-    # The lock stops two syncs from running at once
+    # The lock stops two syncs from running at once. Skipping it, rather than
+    # waiting, avoids syncing again as soon as the other one finishes.
     with transaction.atomic():
-        config: models.SyncConfig = models.SyncConfig.objects.select_for_update().get()
+        config: models.SyncConfig | None = models.SyncConfig.objects.select_for_update(
+            skip_locked=True
+        ).first()
+
+        if not config:
+            raise SyncAlreadyRunning()
 
         if not (force or config.sync_enabled):
             raise SyncNotEnabled()
