@@ -21,7 +21,7 @@ from pydantic import BaseModel, ValidationError, field_validator
 
 import accounts.models
 from accounts.models import User
-from blackbaud.advising import get_advisees, is_advisor
+from blackbaud.advising import get_advisees
 from blackbaud.models import AdvisoryCourse, AdvisorySchool, Student, Teacher
 from enrichment.bulk import BulkAssignment, Outcome
 from enrichment.forms import BulkAssignForm
@@ -33,6 +33,13 @@ from enrichment.slots import (
     SlotID,
     StudentID,
 )
+
+
+def _own_advisees(user: User) -> set[Student]:
+    """The advisees of the teacher with this user's email"""
+
+    teachers = Teacher.objects.filter(active=True, email__iexact=user.email)
+    return {pair.student for pair in get_advisees(set(teachers))}
 
 
 def _week_slots(base_date: date) -> list[Slot]:
@@ -109,10 +116,10 @@ class Index(LoginRequiredMixin, TemplateView):
     )
 
     @cached_property
-    def is_advisor(self) -> bool:
+    def own_advisees(self) -> set[Student]:
         user = self.request.user
         assert isinstance(user, User)
-        return is_advisor(user)
+        return _own_advisees(user)
 
     @cached_property
     def has_menu_permission(self) -> bool:
@@ -120,34 +127,33 @@ class Index(LoginRequiredMixin, TemplateView):
 
     def get(self, request: HttpRequest, *args: Any, **kwargs: Any) -> HttpResponse:
         # A menu with only one link on it isn't worth stopping at
-        if not self.has_menu_permission and self.is_advisor:
+        if not self.has_menu_permission and self.own_advisees:
             return HttpResponseRedirect(reverse("enrichment:assign"))
 
         return super().get(request, *args, **kwargs)
 
     def get_counts(self) -> dict[str, Any]:
-        """The numbers on the menu, for the parts of it this user can see"""
+        """Unassigned students this week, for the parts of the menu this user sees"""
 
         user = self.request.user
         assert isinstance(user, User)
 
-        sees_students = user.has_perm("enrichment.assign_all_advisees")
-        sees_advisors = sees_students or user.has_perm(
-            "enrichment.assign_other_advisees"
-        )
-        if not sees_advisors:
-            return {}
+        # None where there's nothing scheduled to be unassigned from
+        counts: dict[str, Any] = {
+            "own_unassigned_count": None,
+            "unassigned_count": None,
+        }
 
-        pairs = get_advisees()
-        counts: dict[str, Any] = {"advisor_count": len({p.teacher for p in pairs})}
+        if not (slots := _week_slots(get_monday())):
+            return counts
 
-        if sees_students:
-            students = list({p.student for p in pairs})
-            counts["student_count"] = len(students)
+        if self.own_advisees:
+            students = list(self.own_advisees)
+            counts["own_unassigned_count"] = len(_unassigned(user, slots, students))
 
-            # With nothing scheduled, "none unassigned" would be misleading
-            if slots := _week_slots(get_monday()):
-                counts["unassigned_count"] = len(_unassigned(user, slots, students))
+        if user.has_perm("enrichment.assign_all_advisees"):
+            students = list({p.student for p in get_advisees()})
+            counts["unassigned_count"] = len(_unassigned(user, slots, students))
 
         return counts
 
@@ -158,7 +164,7 @@ class Index(LoginRequiredMixin, TemplateView):
         return {
             "active_advisory_courses": active_advisory_courses.exists(),
             "active_advisory_schools": active_advisory_schools.exists(),
-            "is_advisor": self.is_advisor,
+            "is_advisor": bool(self.own_advisees),
             "has_menu_permission": self.has_menu_permission,
             **self.get_counts(),
             **super().get_context_data(**kwargs),
@@ -184,12 +190,8 @@ class AssignView(LoginRequiredMixin, BaseDateMixin, TemplateView):
 
     @cached_property
     def students(self) -> list[Student]:
-        teachers: set[Teacher] = set(
-            Teacher.objects.filter(active=True, email__iexact=self.user.email)
-        )
-
         return sorted(
-            {p.student for p in get_advisees(teachers)},
+            _own_advisees(self.user),
             key=lambda student: (
                 student.family_name,
                 student.nickname,

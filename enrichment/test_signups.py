@@ -548,8 +548,25 @@ def test_menu_counts_unassigned_students(
     context = client.get("/").context
 
     assert context["unassigned_count"] == count
-    assert context["student_count"] == 1
-    assert context["advisor_count"] == 1
+
+
+@pytest.mark.parametrize("signed_up,count", [(False, 1), (True, 0)])
+def test_menu_counts_own_unassigned_advisees(
+    data, client, static_files, signed_up: bool, count: int
+):
+    Slot.objects.all().delete()
+    slot = Slot.objects.create(date=get_monday() + timedelta(days=2))
+    if signed_up:
+        _sign_up(data, slot)
+    # Someone with only their advisees skips the menu, so give them a report too
+    user = User.objects.create(email="advisor@example.org")
+    user.user_permissions.add(Permission.objects.get(codename="view_reports"))
+    client.force_login(user)
+
+    context = client.get("/").context
+
+    assert context["own_unassigned_count"] == count
+    assert context["unassigned_count"] is None
 
 
 def test_menu_does_not_count_a_week_without_slots(

@@ -32,19 +32,14 @@
                     <li class="card">
                         <a href="{% url 'enrichment:assign' %}">My advisees</a>
                         <p>Choose where your own advisees go</p>
+                        {% include "enrichment/partial/unassigned_count.html" with count=own_unassigned_count %}
                     </li>
                 {% endif %}
                 {% if perms.enrichment.assign_all_advisees %}
                     <li class="card">
                         <a href="{% url 'enrichment:assign-unassigned' %}">Unassigned advisees</a>
                         <p>Fill this week's gaps</p>
-                        {% if unassigned_count is None %}
-                            <p class="card-count">Nothing scheduled this week</p>
-                        {% else %}
-                            <p class="card-count{% if unassigned_count %} card-count-alert{% endif %}">
-                                <strong>{{ unassigned_count }}</strong> student{{ unassigned_count|pluralize }} this week
-                            </p>
-                        {% endif %}
+                        {% include "enrichment/partial/unassigned_count.html" with count=unassigned_count %}
                     </li>
                     <li class="card">
                         <a href="{% url 'enrichment:assign-all' %}">All advisees</a>
@@ -65,13 +60,11 @@
                     <li class="card">
                         <a href="{% url 'enrichment:advisee-list' %}">By student</a>
                         <p>One student's coming weeks</p>
-                        <p class="card-count"><strong>{{ student_count }}</strong> student{{ student_count|pluralize }}</p>
                     </li>
                 {% endif %}
                 <li class="card">
                     <a href="{% url 'enrichment:advisor-list' %}">By advisor</a>
                     <p>One advisor's group</p>
-                    <p class="card-count"><strong>{{ advisor_count }}</strong> advisor{{ advisor_count|pluralize }}</p>
                 </li>
             </ul>
         {% endif %}

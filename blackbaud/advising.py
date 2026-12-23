@@ -7,7 +7,6 @@ from typing import NamedTuple
 from django.db.models import Prefetch, QuerySet
 from django.utils import timezone
 
-from accounts.models import User
 from blackbaud.models import (
     Class,
     Course,
@@ -110,16 +109,6 @@ def get_advisees(
                 )
 
     return pairs
-
-
-def is_advisor(user: User) -> bool:
-    """Whether the teacher with this user's email currently has any advisees"""
-
-    if not user.email:
-        return False
-
-    teachers = Teacher.objects.filter(email__iexact=user.email, active=True)
-    return bool(get_advisees(teachers))
 
 
 def get_advisees_by_advisors(
