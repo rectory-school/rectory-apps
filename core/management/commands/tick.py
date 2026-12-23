@@ -1,18 +1,15 @@
 """The hourly scheduled job"""
 
 from django.conf import settings
-from django.core.management.base import BaseCommand, CommandError
+from django.core.management.base import CommandError
 from django.utils import timezone
-from structlog import get_logger
-from structlog.stdlib import BoundLogger
 
+from core.management.base import JobCommand
 from enrichment.emails import queue_due_reports
 from stored_mail.sending import send_queued
 
-log: BoundLogger = get_logger(__name__)
 
-
-class Command(BaseCommand):
+class Command(JobCommand):
     help = "Queue the reports that are due, and send queued mail"
 
     def handle(self, *args, **opts):

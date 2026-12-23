@@ -1,11 +1,10 @@
 """SIS Sync command"""
 
-from django.core.management.base import BaseCommand
-
 from blackbaud.sync import SyncAlreadyRunning, SyncNotEnabled, auto_sync
+from core.management.base import JobCommand
 
 
-class Command(BaseCommand):
+class Command(JobCommand):
     help = "Sync with Blackbaud now"
 
     def add_arguments(self, parser):

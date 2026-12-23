@@ -1,0 +1,198 @@
+"""Tests for the logging setup"""
+
+import json
+import logging
+import os
+import subprocess
+import sys
+import time
+
+import pytest
+from django.conf import settings
+from django.contrib.auth.models import AnonymousUser
+from django.contrib.sessions.backends.db import SessionStore
+from django.http import HttpResponse
+from django.test import RequestFactory
+from loguru import logger
+
+from core.logging import configure_logging
+from core.middleware import LogContextMiddleware
+
+
+@pytest.fixture()
+def configure(monkeypatch):
+    """Reconfigure logging with the given environment variables"""
+
+    def apply(**env):
+        for name in ["DEBUG", "HOSTED_ENVIRONMENT", "LOG_FORMAT", "LOG_LEVEL"]:
+            monkeypatch.delenv(name, raising=False)
+        for name, value in env.items():
+            monkeypatch.setenv(name, value)
+
+        configure_logging()
+
+    yield apply
+
+    monkeypatch.undo()
+    configure_logging()
+
+
+def _records(output: str) -> list[dict]:
+    """Parse the output, which fails if any line isn't a JSON object"""
+
+    return [json.loads(line)["record"] for line in output.splitlines()]
+
+
+def test_bound_fields_are_json_keys(configure, capsys):
+    configure()
+
+    logger.bind(message_id=5).info("Message sent")
+
+    [record] = _records(capsys.readouterr().out)
+    assert record["message"] == "Message sent"
+    assert record["extra"] == {"message_id": 5}
+    assert record["function"] == "test_bound_fields_are_json_keys"
+
+
+def test_standard_library_logs_are_json(configure, capsys):
+    configure()
+
+    logging.getLogger("django.request").warning("Not found: %s {braces}", "/x")
+
+    [record] = _records(capsys.readouterr().out)
+    assert record["message"] == "Not found: /x {braces}"
+    assert record["name"] == "django.request"
+    assert record["function"] == "test_standard_library_logs_are_json"
+
+
+def test_console_output_in_development(configure, capsys):
+    configure(DEBUG="true")
+
+    logger.bind(message_id=5).info("Message sent")
+
+    out = capsys.readouterr().out
+    assert "Message sent {'message_id': 5}" in out
+    assert not out.startswith("{")
+
+
+def test_log_level(configure, capsys):
+    configure(LOG_LEVEL="warning")
+
+    logger.info("quiet")
+    logger.warning("loud")
+
+    assert [r["message"] for r in _records(capsys.readouterr().out)] == ["loud"]
+
+
+def test_unknown_format(configure):
+    with pytest.raises(ValueError, match="LOG_FORMAT"):
+        configure(LOG_FORMAT="xml")
+
+
+@pytest.mark.parametrize(
+    "env",
+    [{}, {"DEBUG": "true", "HOSTED_ENVIRONMENT": "true", "LOG_FORMAT": "json"}],
+)
+def test_tracebacks_hide_variables_outside_local_development(configure, capsys, env):
+    configure(**env)
+    value = "-".join(["student", "secret"])
+
+    try:
+        int(value)
+    except ValueError:
+        # The exception message includes the value, so only log the traceback
+        logger.opt(exception=True).error("failed")
+
+    [line] = capsys.readouterr().out.splitlines()
+    text = json.loads(line)["text"]
+    assert "int(value)" in text
+    assert "└" not in text
+
+
+def test_server_errors_are_emailed_to_admins(settings, mailoutbox):
+    settings.ADMINS = [("Admin", "admin@example.org")]
+
+    logging.getLogger("django.request").error("Internal Server Error: /x")
+
+    assert [msg.to for msg in mailoutbox] == [["admin@example.org"]]
+
+
+@pytest.mark.django_db
+def test_request_context(configure, capsys, superuser):
+    configure()
+
+    def view(request):
+        logger.info("in view")
+        return HttpResponse()
+
+    request = RequestFactory().get("/")
+    request.user = superuser
+    request.session = SessionStore()
+    request.session["hijack_history"] = ["42"]
+
+    LogContextMiddleware(view)(request)
+    request.user = AnonymousUser()
+    request.session = SessionStore()
+    LogContextMiddleware(view)(request)
+
+    first, second = [r["extra"] for r in _records(capsys.readouterr().out)]
+    assert first["user_id"] == superuser.pk
+    assert first["real_user_id"] == "42"
+    assert set(second) == {"request_id"}
+    assert first["request_id"] != second["request_id"]
+
+
+def _environment(tmp_path) -> dict[str, str]:
+    return {
+        **os.environ,
+        "LOG_FORMAT": "json",
+        "LOG_LEVEL": "INFO",
+        "DEBUG": "false",
+        # An empty database, without any tables
+        "DATABASE_URL": f"sqlite:///{tmp_path / 'empty.sqlite3'}",
+    }
+
+
+def test_failed_job_logs_only_json(tmp_path):
+    result = subprocess.run(
+        [sys.executable, "manage.py", "tick"],
+        cwd=settings.BASE_DIR,
+        env=_environment(tmp_path),
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+
+    assert result.returncode == 1
+    assert result.stderr == ""
+    record = _records(result.stdout)[-1]
+    assert record["message"] == "Job failed"
+    assert record["extra"] == {"job": "tick"}
+    assert record["exception"]["type"] == "OperationalError"
+
+
+def test_gunicorn_logs_only_json(tmp_path):
+    output = tmp_path / "output"
+
+    with output.open("w") as out:
+        server = subprocess.Popen(
+            # gunicorn.conf.py is picked up from the working directory
+            [sys.executable, "-m", "gunicorn", "--bind", "127.0.0.1:0"]
+            + ["core.wsgi:application"],
+            cwd=settings.BASE_DIR,
+            env=_environment(tmp_path),
+            stdout=out,
+            stderr=subprocess.STDOUT,
+        )
+
+        try:
+            deadline = time.monotonic() + 30
+            while "Booting worker" not in output.read_text():
+                assert time.monotonic() < deadline, output.read_text()
+                time.sleep(0.1)
+        finally:
+            server.terminate()
+            server.wait(timeout=30)
+
+    names = {record["name"] for record in _records(output.read_text())}
+    assert "gunicorn.error" in names

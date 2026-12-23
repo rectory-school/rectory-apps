@@ -1,0 +1,136 @@
+"""All logging goes through Loguru, to a single sink on stdout.
+
+In code, use Loguru's logger. Keep the message constant, and put values in bound
+fields so they can be searched on:
+
+    from loguru import logger
+
+    logger.bind(message_id=message.pk).info("Message sent")
+
+Libraries that use the standard library's logging are routed into the same sink.
+
+LOG_FORMAT is "json" or "console", and defaults to "console" when DEBUG is set.
+LOG_LEVEL defaults to "INFO".
+
+The sink doesn't use enqueue=True: each process writes to stdout itself, and
+there is no sink shared between threads of control that Loguru needs to queue.
+"""
+
+import logging
+import sys
+
+import environ
+from gunicorn.glogging import Logger
+from loguru import logger
+
+env = environ.Env()
+
+
+class InterceptHandler(logging.Handler):
+    """Sends standard library log records to Loguru
+
+    Adapted from the recipe in Loguru's documentation.
+    """
+
+    def emit(self, record: logging.LogRecord):
+        try:
+            level: str | int = logger.level(record.levelname).name
+        except ValueError:
+            level = record.levelno
+
+        # Skip the logging module's frames, so the caller is reported
+        frame, depth = sys._getframe(), 0
+        while frame and (depth == 0 or frame.f_code.co_filename == logging.__file__):
+            frame = frame.f_back
+            depth += 1
+
+        logger.patch(lambda r: r.update(name=record.name)).opt(
+            depth=depth, exception=record.exc_info
+        ).log(level, record.getMessage())
+
+
+def _write(message: str):
+    # Looked up on each write, so that redirecting stdout also redirects logs
+    sys.stdout.write(message)
+    sys.stdout.flush()
+
+
+def _console_format(record) -> str:
+    extra = " <dim>{extra}</dim>" if record["extra"] else ""
+
+    return (
+        "<green>{time:YYYY-MM-DD HH:mm:ss.SSS}</green> "
+        "<level>{level: <8}</level> "
+        "<cyan>{name}:{function}:{line}</cyan> "
+        "<level>{message}</level>" + extra + "\n{exception}"
+    )
+
+
+def _log_uncaught(exc_type, value, traceback):
+    if issubclass(exc_type, KeyboardInterrupt):
+        sys.__excepthook__(exc_type, value, traceback)
+        return
+
+    logger.opt(exception=(exc_type, value, traceback)).critical("Uncaught exception")
+
+
+def log_level() -> str:
+    return env.str("LOG_LEVEL", default="INFO").upper()
+
+
+def configure_logging():
+    """Set up the Loguru sink. This doesn't need Django to be set up."""
+
+    debug = env.bool("DEBUG", default=False)
+    log_format = env.str("LOG_FORMAT", default="console" if debug else "json")
+
+    if log_format not in ("json", "console"):
+        raise ValueError(f"LOG_FORMAT must be json or console, not {log_format!r}")
+
+    # Tracebacks with variable values could include student data or secrets,
+    # so they are only for local development
+    local = debug and not env.bool("HOSTED_ENVIRONMENT", default=False)
+
+    logger.remove()
+
+    if log_format == "json":
+        logger.add(
+            _write,
+            level=log_level(),
+            format="{message}",
+            serialize=True,
+            backtrace=local,
+            diagnose=local,
+        )
+    else:
+        logger.add(
+            _write,
+            level=log_level(),
+            format=_console_format,
+            colorize=sys.stdout.isatty(),
+            backtrace=local,
+            diagnose=local,
+        )
+
+    # Without these, warnings and crashes are printed to stderr as plain text
+    logging.captureWarnings(True)
+    sys.excepthook = _log_uncaught
+
+
+class GunicornLogger(Logger):
+    """Routes gunicorn's own logs into Loguru
+
+    The gunicorn master process never loads the Django settings, so this has to
+    set up logging itself.
+    """
+
+    def setup(self, cfg):
+        super().setup(cfg)
+        configure_logging()
+        logging.basicConfig(
+            handlers=[InterceptHandler()], level=log_level(), force=True
+        )
+
+        for log in (self.error_log, self.access_log):
+            log.handlers.clear()
+            log.propagate = True

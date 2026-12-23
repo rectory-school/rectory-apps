@@ -5,12 +5,9 @@ from datetime import timedelta
 from django.db import transaction
 from django.db.models import Q, QuerySet
 from django.utils import timezone
-from structlog import get_logger
-from structlog.stdlib import BoundLogger
+from loguru import logger
 
 from . import models
-
-log: BoundLogger = get_logger(__name__)
 
 # A little under an hour, so a failure is retried on the next hourly tick
 RETRY_AFTER = timedelta(minutes=50)
@@ -53,16 +50,16 @@ def _send_one(pk: int) -> bool:
             return True
 
         try:
-            log.info("Sending message", message_id=to_send.pk)
+            logger.bind(message_id=to_send.pk).info("Sending message")
             to_send.get_django_email().send()
             to_send.sent_at = timezone.now()
             to_send.last_send_attempt = None
-            log.info("Message sent", message_id=to_send.pk)
+            logger.bind(message_id=to_send.pk).info("Message sent")
 
         # The last send attempt has to be saved, which can't happen if the
         # exception leaves the transaction
         except Exception:
-            log.exception("Unable to send email", message_id=to_send.pk)
+            logger.bind(message_id=to_send.pk).exception("Unable to send email")
             to_send.last_send_attempt = timezone.now()
 
         to_send.save()

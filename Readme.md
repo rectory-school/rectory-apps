@@ -34,6 +34,8 @@ Migrations run before the deploy unless they are marked `Safe.after_deploy()`, s
 
 Environment variables are set in `.do/app.yaml` and read in [`core/settings.py`](core/settings.py). Changes made in the DigitalOcean control panel are overwritten by the next deploy.
 
+`LOG_FORMAT` (`json` or `console`) and `LOG_LEVEL` control logging, which [`core/logging.py`](core/logging.py) describes along with the conventions for log calls.
+
 This repository is public, so never commit secrets. To add one:
 
 1. Add it as a GitHub Actions secret.
