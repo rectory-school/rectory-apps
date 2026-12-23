@@ -70,7 +70,7 @@ A `Signup` can become invalid after the fact, when its option is later made unav
 
 ### Jobs and email
 
-There is no background worker. DigitalOcean runs two scheduled jobs, which leaves the database idle in between: `sis_sync` on the hour, and `tick` (`core/management/commands/tick.py`) at five past. `tick` turns each due `EmailConfig` into `OutgoingMessage` rows (at most once a day, at a whole hour), and sends the queue, retrying failures on later ticks until `discard_after`. Feature code should queue mail this way rather than send it directly.
+There is no background worker. DigitalOcean runs two scheduled jobs, which leaves the database idle in between: `sis_sync` on the hour, and `tick` (`core/management/commands/tick.py`) at five past. `tick` turns each due `EmailConfig` into `OutgoingMessage` rows (at most once a day, at a whole hour), and sends the queue, retrying failures on later ticks until `discard_after`. It deletes messages after a year. Feature code should queue mail this way rather than send it directly.
 
 ### Logging
 
