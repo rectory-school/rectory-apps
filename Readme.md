@@ -26,7 +26,7 @@ All of these run the same image:
 | `safe-migrate` | Pre-deploy job | `python manage.py safemigrate` |
 | `migrate` | Post-deploy job | `python manage.py migrate` |
 
-`sis-sync` runs on the hour. `tick` runs at five past: it queues the report emails that are due, and sends queued mail, so mail waits for the next run. A failed run of either raises a DigitalOcean alert.
+`sis-sync` runs on the hour. `tick` runs at five past: it queues the report emails that are due, and sends queued mail, so mail waits for the next run. It also deletes mail that is over a year old. A failed run of either raises a DigitalOcean alert.
 
 `sis-sync` fails, and changes nothing, if Blackbaud leaves out all of the records of some type that are in use, or more than half of them. Courses, classes and enrollments are replaced each school year, and many students leave, so they only count as in use until their enrollments end. If the records really have gone, run `BLACKBAUD_ALLOW_MASS_DEACTIVATION=true python manage.py sis_sync` once from the console.
 
