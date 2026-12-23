@@ -17,11 +17,24 @@ services:
       timeout: 5s
       retries: 15
 
+  # Receives telemetry from the app and shows it. It keeps it in memory only.
+  aspire:
+    image: mcr.microsoft.com/aspire/dashboard:17.0
+    environment:
+      # No login, so only publish this to localhost
+      ASPIRE_DASHBOARD_UNSECURED_ALLOW_ANONYMOUS: "true"
+    ports:
+      # Not the usual 18888, which other projects' dashboards tend to use
+      - "127.0.0.1:${ASPIRE_PORT:-18898}:18888"
+
+  # Nothing depends on aspire, so that "docker compose run" in one worktree
+  # doesn't try to take the port of the dashboard running for another
   web:
     build:
       context: .
       target: dev
-    command: sh -c "python manage.py migrate && exec python manage.py runserver 0.0.0.0:8000"
+    # With keep-alive on, an open browser holds up each reload for 30 seconds
+    command: sh -c "python manage.py migrate && exec gunicorn --reload --threads 4 --keep-alive 0"
     init: true
     depends_on:
       db:
@@ -36,6 +49,13 @@ services:
       # Not a secret. It only keeps you logged in when the server reloads.
       SECRET_KEY: ${SECRET_KEY:-local-development-only}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      LOG_FORMAT: ${LOG_FORMAT:-console}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://aspire:18890
+      OTEL_SERVICE_NAME: rectory-apps
+      OTEL_SDK_DISABLED: ${OTEL_SDK_DISABLED:-false}
+      # Send spans and logs after a second, not the usual five
+      OTEL_BSP_SCHEDULE_DELAY: "1000"
+      OTEL_BLRP_SCHEDULE_DELAY: "1000"
       EMAIL_BASE_URL: ${EMAIL_BASE_URL:-http://localhost:${WEB_PORT:-8000}}
       CSRF_TRUSTED_ORIGINS: ${CSRF_TRUSTED_ORIGINS:-http://localhost:${WEB_PORT:-8000},http://127.0.0.1:${WEB_PORT:-8000}}
       # Email is written to scratch/emails/
