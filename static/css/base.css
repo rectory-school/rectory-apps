@@ -121,6 +121,88 @@ main {
     flex: 1 1 10rem;
 }
 
+/* Home page menu */
+
+.menu {
+    max-width: 52rem;
+    margin: 0 auto;
+}
+
+.menu h2 {
+    margin: 1.5rem 0 0.5rem;
+    font-size: 0.875rem;
+    color: #6c757d;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+    gap: 0.75rem;
+    padding: 0;
+    list-style: none;
+}
+
+.card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    padding: 1rem 1.25rem;
+    border: 1px solid #dee2e6;
+    border-radius: 0.5rem;
+}
+
+.card:hover,
+.card:focus-within {
+    border-color: #0062cc;
+    box-shadow: 0 0.125rem 0.5rem rgb(0 0 0 / 8%);
+}
+
+.card a {
+    font-size: 1.125rem;
+    font-weight: 600;
+    color: #212529;
+    text-decoration: none;
+}
+
+/* Make the whole card clickable */
+.card a::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+}
+
+.card p {
+    margin: 0;
+    font-size: 0.875rem;
+    color: #6c757d;
+}
+
+.card .card-count {
+    margin-top: auto;
+    padding-top: 0.75rem;
+}
+
+.card-count strong {
+    font-size: 1.5rem;
+    color: #212529;
+}
+
+.card .card-count-alert,
+.card-count-alert strong {
+    color: #b02a37;
+}
+
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
 /* Messages */
 
 .alert {

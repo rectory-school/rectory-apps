@@ -35,6 +35,28 @@ from enrichment.slots import (
 )
 
 
+def _week_slots(base_date: date) -> list[Slot]:
+    return sorted(
+        Slot.objects.filter(
+            date__gte=base_date, date__lt=(base_date + timedelta(days=7))
+        ),
+        key=lambda slot: slot.date,
+    )
+
+
+def _unassigned(user: User, slots: list[Slot], students: list[Student]) -> set[int]:
+    """IDs of the students who still need to be assigned on any of the slots"""
+
+    # A student whose option is no longer available still needs to be assigned
+    grid = GridGenerator(user, slots, students)
+
+    return {
+        student.id
+        for unassigned in grid.unassigned_by_slot.values()
+        for student in unassigned
+    }
+
+
 class BaseDateMixin(View):
     def get_base_date(self) -> date:
         if val := self.request.GET.get("date"):
@@ -47,14 +69,7 @@ class BaseDateMixin(View):
 
     @cached_property
     def slots(self) -> list[Slot]:
-        base_date = self.get_base_date()
-
-        return sorted(
-            Slot.objects.filter(
-                date__gte=base_date, date__lt=(base_date + timedelta(days=7))
-            ),
-            key=lambda slot: slot.date,
-        )
+        return _week_slots(self.get_base_date())
 
 
 class AssignAllPermissionRequired(PermissionRequiredMixin):
@@ -110,6 +125,32 @@ class Index(LoginRequiredMixin, TemplateView):
 
         return super().get(request, *args, **kwargs)
 
+    def get_counts(self) -> dict[str, Any]:
+        """The numbers on the menu, for the parts of it this user can see"""
+
+        user = self.request.user
+        assert isinstance(user, User)
+
+        sees_students = user.has_perm("enrichment.assign_all_advisees")
+        sees_advisors = sees_students or user.has_perm(
+            "enrichment.assign_other_advisees"
+        )
+        if not sees_advisors:
+            return {}
+
+        pairs = get_advisees()
+        counts: dict[str, Any] = {"advisor_count": len({p.teacher for p in pairs})}
+
+        if sees_students:
+            students = list({p.student for p in pairs})
+            counts["student_count"] = len(students)
+
+            # With nothing scheduled, "none unassigned" would be misleading
+            if slots := _week_slots(get_monday()):
+                counts["unassigned_count"] = len(_unassigned(user, slots, students))
+
+        return counts
+
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         active_advisory_courses = AdvisoryCourse.objects.filter(course__active=True)
         active_advisory_schools = AdvisorySchool.objects.filter(school__active=True)
@@ -119,6 +160,7 @@ class Index(LoginRequiredMixin, TemplateView):
             "active_advisory_schools": active_advisory_schools.exists(),
             "is_advisor": self.is_advisor,
             "has_menu_permission": self.has_menu_permission,
+            **self.get_counts(),
             **super().get_context_data(**kwargs),
         }
 
@@ -250,13 +292,7 @@ class AssignUnassignedView(AssignAllView):
     def students(self) -> list[Student]:
         students = super().students
 
-        # A student whose option is no longer available still needs to be assigned
-        grid = GridGenerator(self.user, self.slots, students)
-        unassigned_ids = {
-            student.id
-            for unassigned in grid.unassigned_by_slot.values()
-            for student in unassigned
-        }
+        unassigned_ids = _unassigned(self.user, self.slots, students)
 
         return [obj for obj in students if obj.pk in unassigned_ids]
 

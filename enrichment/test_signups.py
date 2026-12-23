@@ -17,6 +17,7 @@ from accounts.models import User
 from enrichment import emails
 from enrichment.models import EmailConfig, LocationOverride, Option, Signup, Slot
 from enrichment.slots import GridGenerator
+from enrichment.views import get_monday
 
 pytestmark = pytest.mark.django_db
 
@@ -531,3 +532,32 @@ def test_weekly_report_uses_formal_name(
     ).content.decode()
 
     assert f"{expected} in Library" in content
+
+
+@pytest.mark.parametrize("signed_up,count", [(False, 1), (True, 0)])
+def test_menu_counts_unassigned_students(
+    data, client, superuser, static_files, signed_up: bool, count: int
+):
+    monday = get_monday()
+    Slot.objects.all().delete()
+    slot = Slot.objects.create(date=monday + timedelta(days=2))
+    if signed_up:
+        _sign_up(data, slot)
+    client.force_login(superuser)
+
+    context = client.get("/").context
+
+    assert context["unassigned_count"] == count
+    assert context["student_count"] == 1
+    assert context["advisor_count"] == 1
+
+
+def test_menu_does_not_count_a_week_without_slots(
+    data, client, superuser, static_files
+):
+    Slot.objects.all().delete()
+    client.force_login(superuser)
+
+    content = client.get("/").content.decode()
+
+    assert "Nothing scheduled this week" in content

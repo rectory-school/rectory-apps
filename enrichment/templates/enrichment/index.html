@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 
 {% block content %}
-    <h1>Rectory Enrichment</h1>
+    <h1 class="visually-hidden">Menu</h1>
     {% if not active_advisory_courses %}
         <div class="alert alert-danger" role="alert">
             The enrichment system is not currently functional as there are no active advisory courses.
@@ -24,37 +24,66 @@
         <p>You don't have any advisees. If you should, please contact the Technology Department.</p>
     {% endif %}
 
-    <p>
-        <ul class="list-group">
-            {% if is_advisor %}
-                <li class="list-group-item">
-                    <a href="{% url 'enrichment:assign' %}">Assign my advisees</a>
+    <div class="menu">
+        {% if is_advisor or perms.enrichment.assign_all_advisees %}
+            <h2>Assign students</h2>
+            <ul class="cards">
+                {% if is_advisor %}
+                    <li class="card">
+                        <a href="{% url 'enrichment:assign' %}">My advisees</a>
+                        <p>Choose where your own advisees go</p>
+                    </li>
+                {% endif %}
+                {% if perms.enrichment.assign_all_advisees %}
+                    <li class="card">
+                        <a href="{% url 'enrichment:assign-unassigned' %}">Unassigned advisees</a>
+                        <p>Fill this week's gaps</p>
+                        {% if unassigned_count is None %}
+                            <p class="card-count">Nothing scheduled this week</p>
+                        {% else %}
+                            <p class="card-count{% if unassigned_count %} card-count-alert{% endif %}">
+                                <strong>{{ unassigned_count }}</strong> student{{ unassigned_count|pluralize }} this week
+                            </p>
+                        {% endif %}
+                    </li>
+                    <li class="card">
+                        <a href="{% url 'enrichment:assign-all' %}">All advisees</a>
+                        <p>See and change every assignment</p>
+                    </li>
+                    <li class="card">
+                        <a href="{% url 'enrichment:assign-bulk' %}">Bulk assign</a>
+                        <p>Put many students in one option</p>
+                    </li>
+                {% endif %}
+            </ul>
+        {% endif %}
+
+        {% if perms.enrichment.assign_all_advisees or perms.enrichment.assign_other_advisees %}
+            <h2>Find someone</h2>
+            <ul class="cards">
+                {% if perms.enrichment.assign_all_advisees %}
+                    <li class="card">
+                        <a href="{% url 'enrichment:advisee-list' %}">By student</a>
+                        <p>One student's coming weeks</p>
+                        <p class="card-count"><strong>{{ student_count }}</strong> student{{ student_count|pluralize }}</p>
+                    </li>
+                {% endif %}
+                <li class="card">
+                    <a href="{% url 'enrichment:advisor-list' %}">By advisor</a>
+                    <p>One advisor's group</p>
+                    <p class="card-count"><strong>{{ advisor_count }}</strong> advisor{{ advisor_count|pluralize }}</p>
                 </li>
-            {% endif %}
-            {% if perms.enrichment.assign_all_advisees %}
-                <li class="list-group-item">
-                    <a href="{% url 'enrichment:assign-all' %}">Assign all advisees</a>
+            </ul>
+        {% endif %}
+
+        {% if perms.enrichment.view_reports %}
+            <h2>Reports</h2>
+            <ul class="cards">
+                <li class="card">
+                    <a href="{% url 'enrichment:weekly-report' %}">Weekly assignments</a>
+                    <p>Who is going where</p>
                 </li>
-                <li class="list-group-item">
-                    <a href="{% url 'enrichment:assign-unassigned' %}">Assign unassigned advisees</a>
-                </li>
-                <li class="list-group-item">
-                    <a href="{% url 'enrichment:assign-bulk' %}">Bulk assign</a>
-                </li>
-                <li class="list-group-item">
-                    <a href="{% url 'enrichment:advisee-list' %}">Advisee list</a>
-                </li>
-            {% endif %}
-            {% if perms.enrichment.assign_all_advisees or perms.enrichment.assign_other_advisees %}
-                <li class="list-group-item">
-                    <a href="{% url 'enrichment:advisor-list' %}">Advisor list</a>
-                </li>
-            {% endif %}
-            {% if perms.enrichment.view_reports %}
-                <li class="list-group-item">
-                    <a href="{% url 'enrichment:weekly-report' %}">Assignment report</a>
-                </li>
-            {% endif %}
-        </ul>
-    </p>
+            </ul>
+        {% endif %}
+    </div>
 {% endblock %}
