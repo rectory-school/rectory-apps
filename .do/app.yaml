@@ -7,6 +7,7 @@
 alerts:
 - rule: DEPLOYMENT_FAILED
 - rule: DEPLOYMENT_LIVE
+- rule: JOB_INVOCATION_FAILED
 domains:
 - domain: apps.rectoryschool.org
   type: PRIMARY
