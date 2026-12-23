@@ -1,6 +1,6 @@
 """Tests for choosing a week and staying on it"""
 
-from datetime import timedelta
+from datetime import date, timedelta
 from uuid import uuid4
 
 import pytest
@@ -11,7 +11,7 @@ import blackbaud.models
 from accounts.models import User
 from enrichment import emails
 from enrichment.models import EmailConfig, Slot
-from enrichment.weeks import get_monday
+from enrichment.weeks import get_monday, school_year
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("static_files")]
 
@@ -92,25 +92,42 @@ def test_advisor_can_go_back_to_the_menu(client, advisor, week):
     assert client.get(menu).status_code == 200
 
 
-def test_the_picker_reaches_weeks_on_both_sides(client, advisor):
+def picker_link(week=None, past=False) -> str:
+    # As it appears in the page, where the ampersand is escaped
+    return f'href="{week_path("home", week)}?menu{"&amp;past" if past else ""}"'
+
+
+def test_the_picker_only_looks_forward(client, advisor):
     for week in (LAST_WEEK, NEXT_WEEK):
         Slot.objects.create(date=week + timedelta(days=2))
 
     content = client.get("/?menu").content.decode()
 
-    assert f'href="{week_path("home", LAST_WEEK)}?menu"' in content
-    assert f'href="{week_path("home", NEXT_WEEK)}?menu"' in content
-    assert "This week" not in content
+    assert picker_link(NEXT_WEEK) in content
+    assert week_path("home", LAST_WEEK) not in content
 
 
-def test_the_list_is_one_school_year_and_the_arrows_go_further(client, advisor):
-    long_ago = get_monday(THIS_WEEK - timedelta(weeks=104))
-    Slot.objects.create(date=long_ago)
+def test_the_past_parameter_offers_the_current_school_year(client, advisor):
+    this_year = date(school_year(THIS_WEEK), 9, 1)
+    # In the first week of July, last week belongs to the year before
+    same_year = school_year(LAST_WEEK) == school_year(THIS_WEEK)
+    earlier = LAST_WEEK if same_year else NEXT_WEEK
+    last_year = get_monday(this_year - timedelta(weeks=20))
+    for week in (earlier, last_year):
+        Slot.objects.create(date=week)
 
-    content = client.get("/?menu").content.decode()
+    content = client.get("/?menu&past").content.decode()
 
-    # Once, for the previous week arrow
-    assert content.count(f'href="{week_path("home", long_ago)}?menu"') == 1
+    assert picker_link(earlier, past=True) in content
+    assert week_path("home", last_year) not in content
+
+
+def test_the_past_parameter_stays_while_choosing(client, advisor):
+    Slot.objects.create(date=NEXT_WEEK)
+
+    content = client.get("/?menu&past").content.decode()
+
+    assert picker_link(NEXT_WEEK, past=True) in content
 
 
 def test_the_menu_stays_on_the_chosen_week(client, advisor):

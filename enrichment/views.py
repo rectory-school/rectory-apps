@@ -187,31 +187,38 @@ class Index(LoginRequiredMixin, WeekMixin, TemplateView):
         return counts
 
     def get_week_picker(self) -> dict[str, Any]:
-        """Links for choosing a week.
+        """Links for choosing a week from here on.
 
-        The arrows step through every week with slots, while the list is kept to
-        the selected week's school year so that it stays short.
+        With ?past, the choice is the current school year instead, so that
+        earlier weeks of it can be reached.
         """
 
         current = get_monday()
+        past = "past" in self.request.GET
         slot_dates = Slot.objects.values_list("date", flat=True).distinct()
-        weeks = sorted({get_monday(d) for d in slot_dates} | {current, self.week_of})
+        weeks = {get_monday(d) for d in slot_dates}
+
+        if past:
+            weeks = {w for w in weeks if school_year(w) == school_year(current)}
+        else:
+            weeks = {w for w in weeks if w >= current}
+
+        choices = sorted(weeks | {current})
 
         def link(week: date) -> str:
             # The current week is left out of the URL, so the link doesn't go stale
-            return home_url(None if week == current else week)
+            url = home_url(None if week == current else week)
+            return f"{url}&past" if past else url
 
-        index = weeks.index(self.week_of)
+        # The week being shown needn't be one of the choices
+        earlier = [w for w in choices if w < self.week_of]
+        later = [w for w in choices if w > self.week_of]
 
         return {
-            "previous_week_url": link(weeks[index - 1]) if index else None,
-            "next_week_url": link(weeks[index + 1]) if weeks[index + 1 :] else None,
+            "previous_week_url": link(earlier[-1]) if earlier else None,
+            "next_week_url": link(later[0]) if later else None,
             "current_week_url": None if self.week_of == current else link(current),
-            "weeks": [
-                (week, link(week))
-                for week in weeks
-                if school_year(week) == school_year(self.week_of)
-            ],
+            "weeks": [(week, link(week)) for week in choices],
         }
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
